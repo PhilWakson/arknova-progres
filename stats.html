@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The new page of the generations (the user, 2026-12-18: « un onglet par famille de stats, et dans chaque
+     onglet, qu'on ait un graphe […] pour voir sur le long terme l'évolution de chaque statistique »;
+     docs/ai/01-plan-ia/a4-page-onglets.md). Built beside the page (generations.html) one tab at a time;
+     served at /stats on this computer, stats.html in the public copy, from the same three files. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<meta name="theme-color" content="#2f6f4f">
+<title>Ark Nova — generations</title>
+<style>
+  :root { --fond: #f6f5f1; --texte: #1d1d1b; --doux: #6b6a64; --ligne: #dcdad2; --accent: #2f6f4f; --alerte: #a33a2a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fond: #1b1c1a; --texte: #ecebe6; --doux: #a3a29b; --ligne: #3a3b37; --accent: #6fbf8f; --alerte: #e07a65; }
+  }
+  /* The curves' colours, in a fixed order (a curve keeps its colour when others are hidden), checked for
+     colour blindness on this page's two backgrounds (the same as generations.html). */
+  :root { --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; --serie-4: #f2a600;
+          --serie-5: #ee7fac; --serie-6: #008a17; --serie-7: #6a4ce2; --serie-8: #ec4647; --serie-9: #8c6d3f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; --serie-4: #d28e05;
+            --serie-5: #e24d8b; --serie-6: #0aac23; --serie-7: #9887ef; --serie-8: #eb6263; --serie-9: #b8976a; }
+  }
+  body { font: 15px/1.45 system-ui, sans-serif; background: var(--fond); color: var(--texte); margin: 0; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  @media (max-width: 600px) { main { padding: 14px; } }
+  h1 { font-size: 22px; margin: 0; }
+  .doux { color: var(--doux); }
+  .haut { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; }
+  .haut a { color: var(--accent); font-size: 14px; }
+  #publie { font-size: 14px; margin-top: 4px; }
+  button { font: inherit; cursor: pointer; }
+  select { font: inherit; font-size: 14px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--ligne); background: var(--fond); color: var(--texte); cursor: pointer; }
+
+  /* The tabs: one per family of stats; on a phone the bar scrolls sideways. A tab not built yet is greyed. */
+  .onglets { display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; border-bottom: 1px solid var(--ligne); margin: 18px 0 0; scrollbar-width: thin; }
+  .onglets button { flex: none; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+                    padding: 8px 12px; background: none; color: var(--doux); font-size: 15px; }
+  .onglets button[aria-selected="true"] { color: var(--texte); border-bottom-color: var(--accent); font-weight: 600; }
+  .onglets button:not(:disabled):hover { color: var(--texte); }
+  .onglets button:disabled { opacity: 0.5; cursor: default; }
+  .onglets button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .onglets small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 5px; }
+
+  .filtres { display: flex; gap: 8px 20px; align-items: center; flex-wrap: wrap; margin: 12px 0 4px; font-size: 14px; }
+  .filtres label { cursor: pointer; }
+  .filtres[hidden] { display: none; }
+
+  /* The charts. */
+  .graphe h3 { font-size: 14px; font-weight: 600; margin: 18px 0 4px; }
+  .cles { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--doux); margin-bottom: 4px; }
+  .cles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .cles input:checked ~ .nom { color: var(--texte); }
+  .trait { display: inline-block; width: 16px; border-top: 2px solid; border-radius: 1px; flex: none; }
+  .trait.pointille { border-top-style: dotted; border-top-width: 3px; }
+  .graphe svg { display: block; width: 100%; height: auto; }
+  .graphe svg text { font-size: 11px; fill: var(--doux); font-variant-numeric: tabular-nums; }
+  .bulle { position: fixed; z-index: 10; pointer-events: none; display: none; background: var(--fond); color: var(--texte);
+           border: 1px solid var(--ligne); border-radius: 6px; padding: 7px 10px; font-size: 12px; line-height: 1.5;
+           box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); max-width: 380px; }
+  .bulle .tete { font-weight: 600; }
+  .bulle .rangee { display: flex; align-items: center; gap: 7px; }
+  .bulle .rangee b { font-weight: 600; min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; }
+  .bulle .rangee span:last-child { color: var(--doux); }
+  .bulle .meilleur { color: var(--accent); font-weight: 600; }
+
+  /* The figures of the checked curves, under the charts. */
+  details.chiffres { margin-top: 14px; }
+  details.chiffres summary { cursor: pointer; color: var(--doux); font-size: 14px; margin: 6px 0; }
+  .defile { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--ligne); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: var(--doux); font-size: 13px; vertical-align: bottom; white-space: normal; min-width: 5em; }
+  th.groupe { text-align: center; color: var(--texte); border-left: 1px solid var(--ligne); border-right: 1px solid var(--ligne); }
+  tr.record td { color: var(--accent); font-weight: 600; border-bottom: 1px solid var(--texte); }
+  td.record { color: var(--accent); font-weight: 600; }
+  td .rang { font-size: 12px; opacity: 0.8; font-weight: 400; }
+  .graphe h3 select, .bloc h3 select { margin-left: 6px; font-weight: 400; font-size: 13px; padding: 2px 6px; }
+  /* A list that starts the title: the chart's subject, as the title's own text. */
+  .graphe h3 select.sujet { margin-left: 0; font-weight: 600; font-size: 14px; }
+  .graphe h3 input[type=search] { margin-left: 6px; font: inherit; font-weight: 400; font-size: 13px; padding: 3px 8px; width: 16em;
+    border-radius: 6px; border: 1px solid var(--ligne); background: var(--fond); color: var(--texte); }
+  /* The switch of a chart shown for the SPRT or the self-play (as the page's tables). */
+  .graphe h3.avec-bascule { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; }
+  .graphe h3.avec-bascule > .titre { flex: 0 1 auto; }
+  .bascule { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 400; color: var(--doux); white-space: nowrap; user-select: none; }
+  .bascule .cote { cursor: pointer; }
+  .bascule .cote.actif { color: var(--texte); font-weight: 600; }
+  .bascule button { position: relative; width: 40px; height: 22px; padding: 0; border-radius: 11px; border: none; background: var(--accent); flex: none; cursor: pointer; }
+  .bascule button .rond { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+                          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: left 0.15s; }
+  .bascule button[aria-checked="true"] .rond { left: 21px; }
+  .bascule button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* The Cards tab's two lists, side by side when there is room. */
+  .tops-deux { display: flex; gap: 8px 28px; flex-wrap: wrap; }
+  .tops-deux .top { flex: 1 1 430px; min-width: 0; }
+  .top h4 { font-size: 13px; margin: 10px 0 2px; }
+  table.tops td a { color: var(--texte); text-decoration: underline dotted; }
+  table.tops td.loin { color: var(--alerte); }
+  .tops-note { font-size: 12px; }
+  /* A card's image, shown after a second over its name (this computer's page only). */
+  .carte-image { position: fixed; z-index: 20; width: 240px; height: 334px; border-radius: 10px; pointer-events: none;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); background-repeat: no-repeat; }
+  /* The zoo map's heat maps (step 7): a slider over the networks, the maps side by side, a legend under each row. */
+  .bloc h3 { font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
+  .curseur { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--doux); margin-bottom: 6px; }
+  .curseur input[type=range] { flex: 1 1 240px; accent-color: var(--accent); }
+  .curseur button { border: 1px solid var(--ligne); background: none; color: var(--texte); border-radius: 6px; padding: 2px 10px; }
+  #zoo-reseau { flex: 1 1 100%; color: var(--texte); }
+  table.zoo td, table.zoo th { text-align: center; vertical-align: top; }
+  table.zoo td:first-child { text-align: left; vertical-align: middle; min-width: 8em; white-space: normal; }
+  table.zoo svg { display: block; margin: 0 auto; }
+  table.zoo svg text { font-size: 9px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  table.zoo th .net { display: block; font-weight: 400; font-size: 11px; }
+  table.zoo .legende { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--doux); margin-top: 4px; }
+  table.zoo .rampe { width: 100px; height: 8px; border-radius: 2px; }
+  .cles-zoo { font-size: 12px; margin-top: 4px; }
+  /* The experts' maps, at the bottom of the Zoo map tab (this computer's page only). */
+  .fin h3 { font-size: 14px; font-weight: 600; margin: 28px 0 6px; }
+  .plans-experts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px 18px; margin-top: 10px; }
+  .plan-expert { border: 1px solid var(--ligne); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+  .plan-expert h4 { margin: 0 0 6px; font-size: 14px; }
+  .plan-expert h4 .doux { font-weight: 400; font-size: 12px; }
+  .plan-expert svg { display: block; margin: 0 auto 6px; width: 100%; max-width: 420px; height: auto; }
+  .plan-expert svg text { font-size: 8px; text-anchor: middle; pointer-events: none; fill: #1d1d1b; }
+  .plan-expert svg text.hx-ii { font-size: 7px; font-weight: 700; fill: var(--alerte); }
+  .plan-expert svg text.hx-trait { font-weight: 700; }
+  .plan-expert ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.45; }
+  .plan-expert ol { margin: 2px 0 2px; padding-left: 20px; }
+  .hx-sol { fill: #ece3c8; } .hx-eau { fill: #92c4ea; } .hx-roc { fill: #b6b0c0; } .hx-depart { fill: #c9a86a; }
+  .hx-cle { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+  span.hx-sol { background: #ece3c8; } span.hx-eau { background: #92c4ea; } span.hx-roc { background: #b6b0c0; }
+  .plan-zone { display: inline-block; width: 12px; height: 8px; border: 2.5px solid; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  @media (prefers-color-scheme: dark) {
+    .hx-sol { fill: #4a4639; } .hx-eau { fill: #2f6390; } .hx-roc { fill: #5f5a6b; } .hx-depart { fill: #8a6d35; }
+    span.hx-sol { background: #4a4639; } span.hx-eau { background: #2f6390; } span.hx-roc { background: #5f5a6b; }
+    .plan-expert svg text { fill: #ecebe6; }
+  }
+  /* Live (step 9): the page's state, pills, buttons, champion and journal. */
+  .barre { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  .barre button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--ligne); background: transparent; color: var(--texte); }
+  .barre button.principal { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .barre button.alerte { background: var(--alerte); color: #fff; border-color: var(--alerte); font-weight: 600; }
+  .barre button:disabled { opacity: 0.5; cursor: default; }
+  .barre input[type=number] { font: inherit; width: 64px; padding: 7px; border-radius: 6px; border: 1px solid var(--ligne); background: transparent; color: var(--texte); }
+  .etat { padding: 12px 14px; border: 1px solid var(--ligne); border-radius: 8px; margin-top: 14px; }
+  .etat code { overflow-wrap: anywhere; }
+  .etapes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .etapes span { font-size: 12px; padding: 3px 8px; border-radius: 10px; border: 1px solid var(--ligne); color: var(--doux); }
+  .etapes span.faite { color: var(--accent); border-color: var(--accent); }
+  .etapes span.courante { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .etapes .etape { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .etapes small { font-size: 11px; line-height: 1.3; color: var(--doux); white-space: nowrap; text-align: center; }
+  .etapes small.reel { color: var(--accent); }
+  .param { border-bottom: 1px dotted var(--doux); cursor: help; white-space: nowrap; }
+  .param:hover, .param:focus { color: var(--accent); outline: none; }
+  #param-aide { margin-top: 4px; max-width: 70ch; }
+  #champion-table { width: auto; margin-top: 12px; }
+  #champion-table td { text-align: left; }
+  #champion-table td:first-child { color: var(--doux); padding-right: 16px; }
+  /* The series now, at the top of every tab: its line folds the block (kept in this browser). */
+  .direct { margin-top: 10px; }
+  .direct summary { cursor: pointer; font-size: 14px; color: var(--doux); }
+  .direct .barre { margin: 10px 0; }
+  .direct .etat { margin-top: 8px; }
+  pre#journal { font-size: 12px; white-space: pre-wrap; color: var(--doux); max-height: 360px; overflow: auto; }
+</style>
+</head>
+<body>
+<main>
+  <div class="haut">
+    <h1>Ark Nova — generations</h1>
+    <a href="./">Old page</a>
+  </div>
+  <div class="doux" id="publie"></div>
+  <nav class="onglets" id="onglets" role="tablist" aria-label="Families of stats"></nav>
+  <!-- The series now, at the top of every tab (the user, 2026-12-18: « En haut de chaque onglet »); it folds. -->
+  <details class="direct" id="direct" open><summary id="direct-titre">The series now</summary><div id="direct-corps"></div></details>
+  <!-- How far back, and the networks never crowned: the same for every tab. -->
+  <div class="filtres" id="filtres">
+    <label>Show: <select id="recul"></select></label>
+    <label><input type="checkbox" id="tous"> Also networks never crowned (○)</label>
+  </div>
+  <div id="pages"></div>
+  <div class="bulle" id="bulle"></div>
+</main>
+<script>
+// The public copy (tools/generations.py, `Publisher`): this page with PUBLIC true, its data from the
+// files pushed beside it every 10 minutes at most. On this computer it stays false.
+const PUBLIC = true;
+const $ = (id) => document.getElementById(id);
+const PCT = "%";
+const f1 = (v) => (v == null ? "—" : v.toFixed(1));
+const f2 = (v) => (v == null ? "—" : v.toFixed(2));
+const pct1 = (v) => (v == null ? "—" : (100 * v).toFixed(1) + PCT);
+const shortNet = (p) => (p ? p.replace(/^donnees\//, "").replace(/\.aknn$/, "") : "");
+
+// --- the data: the same three files as the page --------------------------------------------------------
+
+// `legers`: the reports without what this page never reads, half their weight (tools/generations.py,
+// `light_reports`, 2026-12-18); the full ones while the program or the copy does not have them yet.
+const SOURCES = PUBLIC ? { etat: "etat.json", humains: "humains.json", legers: "rapports-legers.json", rapports: "rapports.json", cartes: "cartes.json" }
+  : { etat: "/etat", humains: "/humains", legers: "/rapports-legers", rapports: "/rapports", cartes: "/cartes" };
+// The public files are cached by GitHub for 10 minutes: asked for by a new address each time.
+const source = (what) => fetch(PUBLIC ? `${SOURCES[what]}?t=${Date.now()}` : SOURCES[what]);
+// The figures of the BGA stats sites are never shown (tools/generations.py, `without_site_stats`, the
+// same fields; generations.html, `withoutSiteStats`): the humans are our own replays of BGA games.
+const SITE_HUMANS = ["tours", "tour_du_100", "actions_x", "source", "draft"];
+function withoutSiteStats(h, rs) {
+  for (const k of SITE_HUMANS) delete h[k];
+  const drop = (group) => {
+    for (const cards of Object.values(group || {})) {
+      for (const v of Object.values(cards || {})) if (v && typeof v === "object") delete v.humains;
+    }
+  };
+  for (const r of rs) {
+    for (const holder of [r, r.jeu_sprt || {}, r.jeu_sprt_nouveau || {}]) { drop(holder.cartes_sous_estimees); drop(holder.cartes_surestimees); }
+    drop(r.plus_gros_ecarts);
+    for (const b of [r.bilan, r.bilan_generation_avant]) for (const c of b?.cartes || []) delete c.taux_humains;
+  }
+}
+let ETAT = null;
+let HUMAINS = null;
+let RAPPORTS = [];
+// The cards held and played in each generation (tools/generations.py, `card_counts`, 2026-12-18): read again
+// only when a generation is added; null while the program or the copy does not have it yet.
+let CARTES = null;
+let CARTES_DE = null;
+// Nothing drawn before the first figures are read.
+let LOADED = false;
+
+const duree = (s) => (s == null ? "" : (s >= 3600 ? Math.floor(s / 3600) + " h " : "") + Math.floor((s % 3600) / 60) + " min");
+const shortTime = (s) => (s < 60 ? "&lt; 1 min" : duree(s));
+function clock(t) {
+  const d = new Date(t);
+  const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return d.toDateString() === new Date().toDateString() ? hm
+    : `${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} ${hm}`;
+}
+// Under the title: the generations shown, and in the copy the time of its push, with a warning when old.
+function publishedLine(s, rs) {
+  let html = rs.length ? `Generations ${rs[0].generation} to ${rs.at(-1).generation}.` : "";
+  if (PUBLIC && s?.publie) {
+    const age = Math.max(0, Math.round(Date.now() / 1000 - s.publie));
+    html += ` Updated: ${clock(1000 * s.publie)} (${shortTime(age)} ago).`
+      + (age > 40 * 60 ? " <b>No news for a while: computer may be off, or window closed.</b>" : "");
+  }
+  $("publie").innerHTML = html;
+}
+
+// --- the networks: one point of a chart each ----------------------------------------------------------
+
+// The champions in order: the generation where each was learned → its number.
+function champions(rs) {
+  const last = new Map(rs.map((r) => [r.generation, r]));
+  const out = new Map();
+  let k = 0;
+  for (const g of [...last.keys()].sort((a, b) => a - b)) {
+    const r = last.get(g);
+    if (r.nouveau_reseau && r.champion_suivant === r.nouveau_reseau) out.set(g, ++k);
+  }
+  return out;
+}
+// One point = one network, at the generation where it was learned (the starting network before the first
+// generation). `r`: the report of that generation (its SPRT); `jeux`: the generations of self-play it played
+// as champion, the bilan of each (redone by the next generation when that one is newer), the newest
+// version of the bilan only. `numero`: its number as champion, 0 the starting network, null never crowned.
+function networks(rs) {
+  const last = new Map(rs.map((r) => [r.generation, r]));
+  const gens = [...last.keys()].sort((a, b) => a - b);
+  if (!gens.length) return [];
+  const num = champions(rs);
+  const nets = [{ reseau: last.get(gens[0]).joue_par, generation: gens[0] - 1, numero: 0, r: null }];
+  for (const g of gens) {
+    const r = last.get(g);
+    if (r.nouveau_reseau) nets.push({ reseau: r.nouveau_reseau, generation: g, numero: num.get(g) ?? null, r });
+  }
+  const plays = gens.map((g) => {
+    const r = last.get(g), again = last.get(g + 1)?.bilan_generation_avant;
+    const redone = again && (again.version || 0) > (r.bilan?.version || 0);
+    return { g, r, by: r.joue_par, bilan: redone ? again : r.bilan, refait: !!redone };
+  }).filter((p) => p.bilan);
+  for (const n of nets) {
+    const own = plays.filter((p) => p.by === n.reseau);
+    const v = Math.max(-1, ...own.map((p) => p.bilan.version || 0));
+    n.jeux = own.filter((p) => (p.bilan.version || 0) === v);
+  }
+  return nets;
+}
+const netName = (n) => (n.numero === 0 ? "Starting network" : `Network of gen. ${n.generation}`);
+const netRank = (n) => (n.numero === 0 ? "first champion" : n.numero ? `champion no. ${n.numero}` : "never crowned");
+const playsText = (n) => (n.jeux.length ? "self-play: gen. " + n.jeux.map((p) => p.g + (p.refait ? " (summary redone)" : "")).join(", ") : "no self-play");
+
+// --- the measures --------------------------------------------------------------------------------------
+
+const finite = (xs) => xs.filter((x) => typeof x === "number" && Number.isFinite(x));
+const meanOf = (xs) => { const v = finite(xs); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const lowestOf = (xs) => { const v = finite(xs); return v.length ? Math.min(...v) : null; };
+const highestOf = (xs) => { const v = finite(xs); return v.length ? Math.max(...v) : null; };
+// A value from the network's self-play (the mean of its generations, or their lowest / highest).
+const fromPlays = (f, agg = meanOf) => (n) => (n.jeux.length ? agg(n.jeux.map(f)) : null);
+// A value from the network's own SPRT.
+const fromSprt = (f) => (n) => (n.r ? f(n.r) ?? null : null);
+const sprtShare = (t) => fromSprt((r) => { const s = r.plus_courte_sprt; return s?.au_plus?.[t] != null && s.parties ? s.au_plus[t] / s.parties : null; });
+// Measured before the fix of 2026-12-13 (T12 of docs/audit/02-trouvailles.md): the self-play by its
+// bilan's version, the SPRT's « at its turn » by its generation's. Dashed, and never the best.
+const oldPlays = (n) => n.jeux.length > 0 && (n.jeux[0].bilan.version || 0) < 2;
+const oldSprt = (n) => !!n.r && (n.r.bilan?.version || 0) < 2;
+const oldSprtBilan = (n) => !!n.r?.jeu_sprt_nouveau?.bilan && (n.r.jeu_sprt_nouveau.bilan.version || 0) < 2;
+const OLD_100 = "old measure: ≈ 0.7 turn too high (T12)";
+const OLD_TURNS = "old measure: ≈ 0.25 turn too high (T12)";
+const OLD_SHARE = "old measure: counted with ≈ 0.25 turn too many (T12)";
+
+// The humans of a curve: our own replays of BGA games, counted by the bilan's code (HUMAINS.partie,
+// examples/bilan_humains), drawn as a dotted line; null when not made.
+const humanGame = () => HUMAINS?.partie?.bilan;
+const humanShort = () => HUMAINS?.partie?.plus_courte;
+const humanShare = (t) => () => { const s = humanShort(); return s?.au_plus?.[t] != null && s.parties ? s.au_plus[t] / s.parties : null; };
+const humanOf = (f) => () => { const b = humanGame(); return b ? f(b) ?? null : null; };
+
+// --- the tabs ------------------------------------------------------------------------------------------
+
+// A curve: `id`, `nom`, `val(network)`; `defaut`: checked when this browser has no choice kept for its
+// chart; `ancien(network)`: measured the old way (dashed, `note` in the tooltip); `humain()`: the humans'
+// value; `sens`: its best, « min » the lowest, « max » the highest, « humain » the closest to the humans.
+// Turns: the three charts of the page (2026-12-14 to 12-18), and the games ended by the limit.
+const TURN_CHARTS = [
+  { id: "tours", titre: "In turns per player", fmt: f1, stats: [
+    { id: "sprt_tours", nom: "SPRT: turns per player", val: fromSprt((r) => r.face_a_face?.tours?.nouveau), defaut: true, sens: "min", humain: humanOf((b) => b.tours?.moyenne) },
+    // The median of its SPRT games (2026-12-18): from its SPRT's bilan, kept since gen. 20.
+    { id: "sprt_mediane", nom: "SPRT: 50% of games ended within", val: fromSprt((r) => r.jeu_sprt_nouveau?.bilan?.tours?.mediane), ancien: oldSprtBilan, note: OLD_TURNS, sens: "min", humain: humanOf((b) => b.tours?.mediane) },
+    { id: "sprt_courte", nom: "SPRT: shortest game", val: fromSprt((r) => r.plus_courte_sprt?.tours), defaut: true, sens: "min", humain: () => humanShort()?.tours ?? null },
+    { id: "sprt_100", nom: "SPRT: its turn reaching 100", val: fromSprt((r) => r.face_a_face?.tour_du_100?.nouveau), ancien: oldSprt, note: OLD_100, sens: "min", humain: humanOf((b) => b.tour_du_100) },
+    { id: "auto_tours", nom: "Self-play: turns per player", val: fromPlays((p) => p.bilan.tours?.moyenne), ancien: oldPlays, note: OLD_TURNS, sens: "min", humain: humanOf((b) => b.tours?.moyenne) },
+    { id: "auto_mediane", nom: "Self-play: median turns", val: fromPlays((p) => p.bilan.tours?.mediane), ancien: oldPlays, note: OLD_TURNS, sens: "min", humain: humanOf((b) => b.tours?.mediane) },
+    { id: "auto_courte", nom: "Self-play: shortest game", val: fromPlays((p) => p.r.plus_courte?.tours, lowestOf), sens: "min", humain: () => humanShort()?.tours ?? null },
+    { id: "auto_longue", nom: "Self-play: longest game", val: fromPlays((p) => p.bilan.tours?.max, highestOf), ancien: oldPlays, note: OLD_TURNS, sens: "min", humain: humanOf((b) => b.tours?.max) },
+    { id: "auto_100", nom: "Self-play: turn reaching 100", val: fromPlays((p) => p.bilan.tour_du_100), ancien: oldPlays, note: OLD_100, sens: "min", humain: humanOf((b) => b.tour_du_100) },
+  ] },
+  { id: "parts", titre: "Share of games", fmt: pct1, pourcent: true, stats: [
+    { id: "sprt_32", nom: "SPRT: in 32 turns or fewer", val: sprtShare("32"), defaut: true, sens: "max", humain: humanShare("32") },
+    { id: "sprt_34", nom: "SPRT: in 34 turns or fewer", val: sprtShare("34"), defaut: true, sens: "max", humain: humanShare("34") },
+    { id: "sprt_37", nom: "SPRT: in 37 turns or fewer", val: sprtShare("37"), defaut: true, sens: "max", humain: humanShare("37") },
+    { id: "sprt_fin", nom: "SPRT: reaches 100, triggers end", val: fromSprt((r) => r.face_a_face?.declenche_la_fin?.nouveau), sens: "max" },
+    { id: "auto_40", nom: "Self-play: in 40 turns or fewer", val: fromPlays((p) => p.bilan.tours?.au_plus_40), ancien: oldPlays, note: OLD_SHARE, sens: "max", humain: humanOf((b) => b.tours?.au_plus_40) },
+    { id: "auto_45", nom: "Self-play: in 45 turns or fewer", val: fromPlays((p) => p.bilan.tours?.au_plus_45), ancien: oldPlays, note: OLD_SHARE, sens: "max", humain: humanOf((b) => b.tours?.au_plus_45) },
+    { id: "auto_50", nom: "Self-play: in 50 turns or fewer", val: fromPlays((p) => p.bilan.tours?.au_plus_50), ancien: oldPlays, note: OLD_SHARE, sens: "max", humain: humanOf((b) => b.tours?.au_plus_50) },
+    { id: "auto_3x", nom: "Self-play: games with 3 X in a row", val: fromPlays((p) => p.bilan.actions_x?.parties_3_de_suite), sens: "min", humain: humanOf((b) => b.actions_x?.parties_3_de_suite) },
+    // The games stopped by the 80-turn limit (self-play only: the SPRT plays without it).
+    { id: "auto_limite", nom: "Self-play: ended by the turn limit", val: fromPlays((p) => (p.bilan.parties ? (p.bilan.finies_par_la_limite ?? 0) / p.bilan.parties : null)), sens: "min" },
+  ] },
+  { id: "x", titre: "In X actions per player", fmt: f2, stats: [
+    { id: "sprt_x", nom: "SPRT: its X actions per player", val: fromSprt((r) => r.face_a_face?.actions_x?.nouveau), sens: "humain", humain: humanOf((b) => b.actions_x?.par_joueur) },
+    { id: "auto_x", nom: "Self-play: X actions per player", val: fromPlays((p) => p.bilan.actions_x?.par_joueur), sens: "humain", humain: humanOf((b) => b.actions_x?.par_joueur) },
+  ] },
+];
+
+// Score (step 2, 2026-12-18): the lines of play of the page's Generation table (points, appeal, conservation
+// points, projects, releases) and its table of the animals released. SPRT: the network's side of its SPRT
+// (its bilan, kept since gen. 14; the points before it from the arena's log, one decimal). Self-play: the
+// games it played as champion. The reaches-100 share stays in Turns.
+const sprtBilan = (f) => fromSprt((r) => { const b = r.jeu_sprt_nouveau?.bilan; return b ? f(b) : null; });
+const playsBilan = (f) => fromPlays((p) => f(p.bilan));
+// One measure for the SPRT and for the self-play, in one chart (the user, 2026-12-18: « un bouton gauche-droite, sur
+// le nouveau site, pour les graphs, au lieu de mettre le graphe SPRT et puis en dessous le graphe auto-play »): the
+// two charts stay as they were (their curves checked, their humans' line), one shown at a time, chosen by a switch in
+// the title, as the page's tables: SPRT on the left (the default), self-play on the right; kept in this browser.
+const pairOf = (cle, commun, sprt, auto) => [{ ...sprt, paire: cle, cote: "sprt", commun }, { ...auto, paire: cle, cote: "auto", commun }];
+const sideOf = (cle) => (SET.cotes?.[cle] === "auto" ? "auto" : "sprt");
+const shownChart = (c) => !c.paire || c.cote === sideOf(c.paire);
+function switchHtml(cle) {
+  const auto = sideOf(cle) === "auto";
+  return `<span class="bascule" data-paire="${cle}"><span class="cote${auto ? "" : " actif"}" data-cote="sprt">SPRT</span>`
+    + `<button type="button" role="switch" aria-checked="${auto}" title="SPRT on the left, self-play on the right" aria-label="Self-play">`
+    + `<span class="rond"></span></button><span class="cote${auto ? " actif" : ""}" data-cote="auto">Self-play</span></span>`;
+}
+// And every chart that held both sides (the user, the same day: « Oui, partout »), split the same way (`sided`, when
+// the tabs are made): its curves named « SPRT… » on the left, « Self-play… » on the right, their name without the
+// side. A chart whose curves come from `make` says so (`cotes`); `cotes: false`, a chart that is not split. The SPRT side keeps the chart's id (the curves this
+// browser checked stay), the self-play side is `id__auto`, its curves checked there before kept (`reprend`).
+const statSide = (s) => (/^SPRT(:|$)/.test(s.nom) ? "sprt" : /^Self-play(:| \(|$)/.test(s.nom) ? "auto" : null);
+const bareName = (nom) => { const b = nom.replace(/^(SPRT|Self-play): /, ""); return b === nom ? nom : b.charAt(0).toUpperCase() + b.slice(1); };
+// A side's curves: checked at the start as their twin of the other side (the same name), or, without one, as many as
+// the other side checks (at least one).
+function sideStats(stats, side) {
+  const other = stats.filter((s) => statSide(s) && statSide(s) !== side);
+  const mine = stats.filter((s) => statSide(s) !== (side === "sprt" ? "auto" : "sprt")).map((s) => ({ ...s, nom: bareName(s.nom) }));
+  const twins = new Set(other.filter((s) => s.defaut).map((s) => bareName(s.nom)));
+  mine.forEach((s) => { if (twins.has(s.nom)) s.defaut = true; });
+  if (!mine.some((s) => s.defaut)) mine.slice(0, Math.max(1, other.filter((s) => s.defaut).length)).forEach((s) => { s.defaut = true; });
+  return mine;
+}
+function sided(c) {
+  const mixed = !c.paire && (c.cotes ?? ["sprt", "auto"].every((side) => (c.stats || []).some((s) => statSide(s) === side)));
+  if (!mixed) return [c];
+  const half = (side) => {
+    const h = { ...c, paire: c.id, cote: side, commun: c.titre, id: side === "sprt" ? c.id : `${c.id}__auto` };
+    if (side === "auto") h.reprend = c.id;
+    if (c.make) h.make = (k) => sideStats(c.make(k), side);
+    else h.stats = sideStats(c.stats, side);
+    // One item chosen for both sides (a tile, a card, a group of the draft).
+    if (c.choix) h.choix = { ...c.choix, cle: c.choix.cle ?? c.id };
+    return h;
+  };
+  return [half("sprt"), half("auto")];
+}
+// The animals released (bilan.rs, relachers): per player, the share of players releasing 0, 1, 2, 3 or more,
+// the turn of a release as a share of the game (the humans' games are shorter), taken when offered.
+const rel = (b) => b.relachers;
+const relShare = (k) => (b) => rel(b)?.repartition?.[k];
+const relWhen = (b) => (rel(b)?.par_joueur && b.tours?.moyenne ? rel(b).tour_moyen / b.tours.moyenne : null);
+const relTaken = (b) => (rel(b)?.offert ? rel(b).pris_quand_offert : null);
+const RELEASED = [["0", "none"], ["1", "1"], ["2", "2"], ["3+", "3 or more"]];
+const SCORE_CHARTS = [
+  { id: "points", titre: "Final points per player", fmt: f1, stats: [
+    { id: "sprt_points", nom: "SPRT: points", val: fromSprt((r) => r.jeu_sprt_nouveau?.bilan?.points ?? r.face_a_face?.points?.nouveau), defaut: true, sens: "max", humain: humanOf((b) => b.points) },
+    { id: "auto_points", nom: "Self-play: points", val: playsBilan((b) => b.points), sens: "max", humain: humanOf((b) => b.points) },
+  ] },
+  { id: "attrait", titre: "Final appeal per player", fmt: f1, stats: [
+    { id: "sprt_attrait", nom: "SPRT: final appeal", val: sprtBilan((b) => b.attrait_final), defaut: true, sens: "max", humain: humanOf((b) => b.attrait_final) },
+    { id: "auto_attrait", nom: "Self-play: final appeal", val: playsBilan((b) => b.attrait_final), sens: "max", humain: humanOf((b) => b.attrait_final) },
+  ] },
+  { id: "pc", titre: "Final conservation points per player", fmt: f1, stats: [
+    { id: "sprt_pc", nom: "SPRT: final conservation points", val: sprtBilan((b) => b.pc_final), defaut: true, sens: "max", humain: humanOf((b) => b.pc_final) },
+    { id: "auto_pc", nom: "Self-play: final conservation points", val: playsBilan((b) => b.pc_final), sens: "max", humain: humanOf((b) => b.pc_final) },
+  ] },
+  { id: "projets", titre: "Conservation projects supported, animals released: per player", fmt: f2, stats: [
+    { id: "sprt_projets", nom: "SPRT: projects supported", val: sprtBilan((b) => b.projets_soutenus), defaut: true, sens: "max", humain: humanOf((b) => b.projets_soutenus) },
+    { id: "sprt_relaches", nom: "SPRT: animals released", val: sprtBilan((b) => rel(b)?.par_joueur), defaut: true, sens: "humain", humain: humanOf((b) => rel(b)?.par_joueur) },
+    { id: "auto_projets", nom: "Self-play: projects supported", val: playsBilan((b) => b.projets_soutenus), sens: "max", humain: humanOf((b) => b.projets_soutenus) },
+    { id: "auto_relaches", nom: "Self-play: animals released", val: playsBilan((b) => rel(b)?.par_joueur), sens: "humain", humain: humanOf((b) => rel(b)?.par_joueur) },
+  ] },
+  { id: "relachers", titre: "Animals released: share of players releasing none, 1, 2, 3 or more", fmt: pct1, pourcent: true, stats: [
+    ...RELEASED.map(([k, w]) => ({ id: `sprt_rel_${k}`, nom: `SPRT: ${w}`, val: sprtBilan(relShare(k)), defaut: true, sens: "humain", humain: humanOf(relShare(k)) })),
+    ...RELEASED.map(([k, w]) => ({ id: `auto_rel_${k}`, nom: `Self-play: ${w}`, val: playsBilan(relShare(k)), sens: "humain", humain: humanOf(relShare(k)) })),
+  ] },
+  { id: "relachers_quand", titre: "Animals released: when (the turn of a release, as a share of the game), and taken when offered", fmt: pct1, pourcent: true, stats: [
+    { id: "sprt_rel_quand", nom: "SPRT: turn of a release, share of the game", val: sprtBilan(relWhen), defaut: true, sens: "humain", humain: humanOf(relWhen) },
+    { id: "sprt_rel_pris", nom: "SPRT: release taken when offered", val: sprtBilan(relTaken), defaut: true, sens: "humain", humain: humanOf(relTaken) },
+    { id: "auto_rel_quand", nom: "Self-play: turn of a release, share of the game", val: playsBilan(relWhen), sens: "humain", humain: humanOf(relWhen) },
+    { id: "auto_rel_pris", nom: "Self-play: release taken when offered", val: playsBilan(relTaken), sens: "humain", humain: humanOf(relTaken) },
+  ] },
+];
+
+// Matches (step 3, 2026-12-18): the matches and final-turn lines of the page's Generation table, and the
+// estimated Elo of the champions' list. A match's point is the network it tested: its SPRT (against the
+// champion of the time), the control match and the full-power bench of the champion it crowned (against the
+// champion five before, `nouveau.generation`), its final-turn test. The bars: the 95 % margin of the Elo.
+const eloFmt = (v) => (v == null ? "—" : (v >= 0 ? "+" : "") + Math.round(v));
+// An Elo or a bound as the arena writes it (« +72 », « -9 », « −9 »); null when infinite or missing.
+const eloNumber = (s) => { const v = s == null ? NaN : Number(String(s).trim().replace("−", "-").replace(",", ".")); return Number.isFinite(v) ? v : null; };
+// A match's result (`sprt`, `controle.resultat`, `plein_regime.resultat`): its Elo, its 95 % margin (« -29 à +38 »).
+const eloOf = (res) => eloNumber(res?.elo);
+const marginText = (res) => String(res?.marge || "").split(" à ").map(eloNumber);
+// The control match or full-power bench that tested the champion learned at this network's generation.
+const benchOf = (key) => (n) => RAPPORTS.find((x) => x[key]?.joue && x[key].nouveau?.generation === n.generation)?.[key] ?? null;
+const controlOf = benchOf("controle");
+const fullPowerOf = benchOf("plein_regime");
+const benchDetail = (of) => (n) => { const k = of(n); return k ? `no. ${k.nouveau.numero} vs no. ${k.ancien.numero} (gen. ${k.ancien.generation})` : ""; };
+const engineChanged = (of) => (n) => !!of(n)?.moteur_change;
+// A match across an engine change (`moteur_change`): its Elo and games won are not fair (dashed, never the best);
+// its turns are kept as they are.
+const ENGINE_NOTE = "engine changed between the two: not fair";
+const wonShare = (res) => { const g = res ? res.victoires + res.defaites + res.nuls : 0; return g ? res.victoires / g : null; };
+// One match: the Elo of B minus A, and its standard error read from its 95 % margin.
+function eloMatch(a, b, res) {
+  const d = eloNumber(res?.elo);
+  const [lo, hi] = marginText(res);
+  if (!a || !b || d == null || lo == null || hi == null || hi <= lo) return null;
+  return { a, b, d, sigma: (hi - lo) / (2 * 1.96) };
+}
+// The estimated Elo of every network, the champion that played the first generation at 0 (as the page's
+// champions' list): the SPRTs and the control matches (those across an engine change left out) fitted
+// together by least squares, each match weighed by its margin. ±: the 95 % margin, from the inverse of the
+// fit's matrix. Made again only when the reports change.
+let ELO = { rs: null, map: new Map() };
+function eloEstimates(rs) {
+  if (ELO.rs === rs) return ELO.map;
+  const start = rs[0]?.joue_par;
+  const ms = [];
+  for (const r of rs) {
+    ms.push(eloMatch(r.joue_par, r.nouveau_reseau, r.sprt));
+    const k = r.controle;
+    if (k?.joue && !k.moteur_change) ms.push(eloMatch(k.ancien?.reseau, k.nouveau?.reseau, k.resultat));
+  }
+  // The networks linked to the start by the matches; the start fixed at 0, the others unknown.
+  const nets = [start];
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const m of ms) if (m) for (const [x, y] of [[m.a, m.b], [m.b, m.a]])
+      if (nets.includes(x) && !nets.includes(y)) { nets.push(y); grown = true; }
+  }
+  const n = nets.length - 1;
+  const at = new Map(nets.slice(1).map((x, i) => [x, i]));
+  // The normal equations, beside the identity: Gauss-Jordan gives the inverse.
+  const A = Array.from({ length: n }, (_, i) => Array.from({ length: 2 * n }, (_, k) => (k === n + i ? 1 : 0)));
+  const b = new Array(n).fill(0);
+  for (const m of ms) {
+    if (!m || !nets.includes(m.a)) continue;
+    const w = 1 / (m.sigma * m.sigma), i = at.get(m.a), j = at.get(m.b);
+    if (i != null) { A[i][i] += w; b[i] -= w * m.d; }
+    if (j != null) { A[j][j] += w; b[j] += w * m.d; }
+    if (i != null && j != null) { A[i][j] -= w; A[j][i] -= w; }
+  }
+  for (let c = 0; c < n; c++) {
+    const v = A[c][c];
+    for (let k = 0; k < 2 * n; k++) A[c][k] /= v;
+    for (let r = 0; r < n; r++) {
+      const f = A[r][c];
+      if (r !== c && f) for (let k = 0; k < 2 * n; k++) A[r][k] -= f * A[c][k];
+    }
+  }
+  const out = new Map([[start, { elo: 0, marge: 0 }]]);
+  for (const [x, i] of at) out.set(x, { elo: b.reduce((s, v, k) => s + A[i][n + k] * v, 0), marge: 1.96 * Math.sqrt(A[i][n + i]) });
+  ELO = { rs, map: out };
+  return out;
+}
+const estimated = (n) => eloEstimates(RAPPORTS).get(n.reseau) ?? null;
+// The final-turn test (40 close BGA games: the AI plays the last turn after the other crossed 100), the
+// network's own; the human's level as the dotted line (0 points apart, as many games won as the human).
+const finalTurn = (f) => fromSprt((r) => { const t = r.tourfinal?.nouveau; return t?.parties ? f(t) : null; });
+const MATCH_CHARTS = [
+  { id: "elo", titre: "Elo against another network (bars: 95% margin)", fmt: eloFmt, stats: [
+    { id: "sprt_elo", nom: "SPRT: against the champion of the time", val: fromSprt((r) => eloOf(r.sprt)), marge: fromSprt((r) => marginText(r.sprt)), defaut: true, sens: "max" },
+    { id: "controle_elo", nom: "Control match: the champion against the one 5 champions before", val: (n) => eloOf(controlOf(n)?.resultat), marge: (n) => marginText(controlOf(n)?.resultat),
+      detail: benchDetail(controlOf), ancien: engineChanged(controlOf), note: ENGINE_NOTE, defaut: true, sens: "max" },
+  ] },
+  { id: "elo_estime", titre: "Estimated Elo of each network (starting network = 0; SPRTs and control matches fitted together)", fmt: eloFmt, stats: [
+    { id: "elo_estime", nom: "Estimated Elo", val: (n) => estimated(n)?.elo ?? null, marge: (n) => { const e = estimated(n); return e?.marge ? [e.elo - e.marge, e.elo + e.marge] : null; }, defaut: true, sens: "max" },
+  ] },
+  { id: "gagnees", titre: "Games won", fmt: pct1, pourcent: true, stats: [
+    { id: "sprt_gagnees", nom: "SPRT: games won by the new network", val: fromSprt((r) => { const v = r.face_a_face?.victoires; return v?.parties ? v.nouveau / v.parties : null; }), defaut: true, sens: "max" },
+    { id: "controle_gagnees", nom: "Control match: games won by the champion", val: (n) => wonShare(controlOf(n)?.resultat), detail: benchDetail(controlOf), ancien: engineChanged(controlOf), note: ENGINE_NOTE, sens: "max" },
+    { id: "plein_gagnees", nom: "Full power (6 games): games won by the champion", val: (n) => wonShare(fullPowerOf(n)?.resultat), detail: benchDetail(fullPowerOf), ancien: engineChanged(fullPowerOf), note: ENGINE_NOTE, sens: "max" },
+  ] },
+  { id: "plein", titre: "Full-power bench (1 s a decision): turns per player", fmt: f1, stats: [
+    { id: "plein_tours", nom: "Full power: turns per player", val: (n) => fullPowerOf(n)?.tours?.par_joueur ?? null, detail: benchDetail(fullPowerOf), defaut: true, sens: "min" },
+    { id: "plein_controle_tours", nom: "The same pair in the control match (400 iterations)", val: (n) => fullPowerOf(n)?.tours_controle?.par_joueur ?? null, detail: benchDetail(fullPowerOf), defaut: true, sens: "min" },
+  ] },
+  { id: "tour_final_points", titre: "Final-turn test: points against the human", fmt: f1, stats: [
+    { id: "tf_points", nom: "Final turn: points against the human", val: finalTurn((t) => t.points), defaut: true, sens: "max", humain: () => 0 },
+    { id: "t100_points", nom: "Turn of 100 (old test): points against the human", val: fromSprt((r) => r.tour100?.nouveau?.points), defaut: true, sens: "max", humain: () => 0 },
+  ] },
+  { id: "tour_final_parts", titre: "Final-turn test: share of games", fmt: pct1, pourcent: true, stats: [
+    { id: "tf_autant", nom: "Final turn: at least as many points as the human", val: finalTurn((t) => (t.mieux + t.pareil) / t.parties), detail: (n) => { const t = n.r?.tourfinal?.nouveau; return t?.parties ? `${t.mieux + t.pareil} of ${t.parties}` : ""; }, defaut: true, sens: "max", humain: () => 1 },
+    { id: "tf_gagne", nom: "Final turn: games won, over the games the human won", val: finalTurn((t) => (t.ia_gagne != null && t.humain_gagne ? t.ia_gagne / t.humain_gagne : null)),
+      detail: (n) => { const t = n.r?.tourfinal?.nouveau; return t?.humain_gagne ? `${t.ia_gagne} won, the human ${t.humain_gagne}` : ""; }, defaut: true, sens: "max", humain: () => 1 },
+  ] },
+];
+
+// Network (step 4, 2026-12-18): the neural-network lines of the page's Generation table. A point is the
+// network learned at that generation: the Brier of its value (on the generation's judged games against the
+// champion's, in its training, the formula's), its policy (the most visited option ranked first), its speed,
+// and the time the generation took.
+const f4 = (v) => (v == null ? "—" : v.toFixed(4));
+const s4 = (v) => (v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(4));
+// A number as the trainer writes it (« -0,0153 »), and its margin (« -0,0201 à -0,0103, 1496 parties … »).
+const numberFr = (s) => { const v = s == null ? NaN : Number(String(s).trim().replace("−", "-").replace(",", ".")); return Number.isFinite(v) ? v : null; };
+const marginFr = (s) => { const m = /^\s*(\S+?) à (\S+?)(?:,\s|$)/.exec(String(s || "")); return m ? [numberFr(m[1]), numberFr(m[2])] : null; };
+// The policy's numbers are compared only within one split of the games (T4 of docs/audit/02-trouvailles.md:
+// by seed since gen. 31, by folder before): an older split dashed, never the best.
+const splitOf = (r) => r?.politiques?.decoupage || "dossier";
+const oldSplit = (n) => !!n.r && splitOf(n.r) !== splitOf(RAPPORTS.at(-1));
+const OLD_SPLIT = "games split by folder, not by seed (before gen. 31, T4): not comparable";
+// Since gen. 62 the coach is the series' policy (`politique_fixe`): the policy learned each generation is still
+// trained and judged, but plays nowhere.
+const coachPlayed = (n) => (/coach/.test(n.r?.joue_par_politique || "") ? "the coach played; this policy is judged only" : "");
+const STEPS = [["jouer", "Self-play"], ["entrainer", "Training"], ["comparer", "Comparing predictions"], ["sprt", "SPRT"],
+  ["controle", "Control match"], ["plein_regime", "Full-power bench"]];
+const hours = (v) => (v == null ? "—" : duree(Math.round(v * 3600)) || "0 min");
+const NETWORK_CHARTS = [
+  { id: "brier", titre: "Brier score of the value network (lower: better)", fmt: f4, stats: [
+    { id: "brier_memes", nom: "Same positions (its generation's judged games): the new network", val: fromSprt((r) => r.face_a_face?.brier?.nouveau), sens: "min" },
+    { id: "brier_champion", nom: "Same positions: the champion", val: fromSprt((r) => r.face_a_face?.brier?.ancien), sens: "min" },
+    { id: "brier_appris", nom: "Its training (games held out)", val: fromSprt((r) => r.entrainement?.brier), defaut: true, sens: "min" },
+    { id: "brier_formule", nom: "The hand-written formula, the same games", val: fromSprt((r) => r.entrainement?.brier_formule), defaut: true, sens: "min" },
+  ] },
+  { id: "brier_gain", titre: "Brier: the new network minus the champion, same positions (below 0: better; bars: 95% margin)", fmt: s4, stats: [
+    { id: "brier_ecart", nom: "New network − champion", val: fromSprt((r) => { const b = r.face_a_face?.brier; return b?.nouveau != null && b.ancien != null ? b.nouveau - b.ancien : null; }),
+      marge: fromSprt((r) => r.face_a_face?.brier?.marge ?? null), defaut: true, sens: "min" },
+  ] },
+  { id: "brier_formule_gain", titre: "Brier: the new network minus the hand-written formula, its training (below 0: better; bars: 95% margin)", fmt: s4, stats: [
+    { id: "brier_moins_formule", nom: "New network − formula", val: fromSprt((r) => numberFr(r.entrainement?.moins_formule)), marge: fromSprt((r) => marginFr(r.entrainement?.marge_formule)), defaut: true, sens: "min" },
+  ] },
+  { id: "politique", titre: "Policy: the most visited option ranked first", fmt: pct1, pourcent: true, stats: [
+    { id: "pol_memes", nom: "Same decisions (its generation's judged games): the new policy", val: fromSprt((r) => r.face_a_face?.politique_en_tete?.nouveau), ancien: oldSplit, note: OLD_SPLIT, detail: coachPlayed, defaut: true, sens: "max" },
+    { id: "pol_champion", nom: "Same decisions: the policy that played", val: fromSprt((r) => r.face_a_face?.politique_en_tete?.ancien), ancien: oldSplit, note: OLD_SPLIT, sens: "max" },
+    { id: "pol_appris", nom: "Its training (ties counted right)", val: fromSprt((r) => r.entrainement_politique?.en_tete), ancien: oldSplit, note: OLD_SPLIT, detail: coachPlayed, defaut: true, sens: "max" },
+    { id: "pol_hasard", nom: "All options alike (chance)", val: fromSprt((r) => r.face_a_face?.politique_en_tete?.hasard) },
+  ] },
+  { id: "vitesse", titre: "Speed: milliseconds per decision", fmt: f1, stats: [
+    { id: "ms_sprt", nom: "SPRT: the new network", val: fromSprt((r) => r.vitesse?.sprt?.b), defaut: true, sens: "min" },
+    { id: "ms_auto", nom: "Self-play: its games as champion", val: fromPlays((p) => { const v = p.r.vitesse?.jouer; return v ? (v.a + v.b) / 2 : null; }), defaut: true, sens: "min" },
+  ] },
+  // Its curves are the steps (two are named SPRT and Self-play): not two sides.
+  { id: "duree", titre: "Time the generation took (the one that learned the network), in hours", fmt: hours, cotes: false, stats: [
+    { id: "duree_totale", nom: "Whole generation", val: fromSprt((r) => { const t = Object.values(r.durees || {}).reduce((a, b) => a + b, 0); return t ? t / 3600 : null; }), defaut: true, sens: "min" },
+    ...STEPS.map(([k, nom], i) => ({ id: `duree_${k}`, nom, val: fromSprt((r) => (r.durees?.[k] ? r.durees[k] / 3600 : null)), defaut: i < 2 || k === "sprt", sens: "min" })),
+  ] },
+];
+
+// Actions (step 5, 2026-12-18): the page's tables of the action strength, the upgraded action cards and the
+// Cards action. SPRT and self-play in charts of their own (twelve curves would not fit one), each action in
+// the same colour everywhere. The X actions stay in Turns.
+const ACTIONS = [["toutes", "All actions"], ["animals", "Animals"], ["build", "Build"], ["cards", "Cards"], ["association", "Association"], ["sponsors", "Sponsors"]];
+const ACTION_COLOUR = Object.fromEntries(ACTIONS.map(([k], i) => [k, `var(--serie-${i + 1})`]));
+// The strength (bilan.rs, force_actions): the share of each action played at strength 5 or more (slot and X
+// tokens), and at strength 1 or 2; the humans: our replays of BGA games, every map (HUMAINS.partie).
+const strong = (k) => (b) => { const f = b.force_actions?.[k]; return f?.actions ? f.forte : null; };
+const weak = (k) => (b) => { const f = b.force_actions?.[k]; return f?.actions ? f.part[0] + f.part[1] : null; };
+const strengthChart = (id, titre, of, side, defaut) => ({ id, titre, fmt: pct1, pourcent: true,
+  stats: ACTIONS.map(([k, nom]) => ({ id: `${id}_${k}`, nom, couleur: ACTION_COLOUR[k], val: side(of(k)), defaut: defaut(k), sens: "humain", humain: humanOf(of(k)) })) });
+// The upgraded action cards (bilan.rs, cartes_ameliorees): the share of players who upgrade each, its rank
+// among the upgrades (1: the first), its turn; the humans: our replays of BGA games (HUMAINS.jeu, as the page).
+const UPGRADES = ACTIONS.slice(1);
+const upgraded = (k, field) => (b) => b.cartes_ameliorees?.[k]?.[field] ?? null;
+const humanUpgrade = (k, field) => () => HUMAINS?.jeu?.ameliorees?.[k]?.[field] ?? null;
+const upgradeChart = (id, titre, field, side, fmt, pourcent) => ({ id, titre, fmt, pourcent,
+  stats: UPGRADES.map(([k, nom]) => ({ id: `${id}_${k}`, nom, couleur: ACTION_COLOUR[k], val: side(upgraded(k, field)), defaut: true, sens: "humain", humain: humanUpgrade(k, field) })) });
+// The worker at the conservation track's 2nd space (bilan.rs, travailleur_case2; the user, 2026-12-18: « la
+// proportion de fois où il prend un worker à 2CP au lieu d'un card upgrade »): at the choice « upgrade an action card
+// or hire a worker », the share where the worker was hired. The self-play has a wheel that pushes it
+// (travailleur=0.02), the SPRT none. The humans: our replays of BGA games, every map (HUMAINS.partie).
+const workerAtTwo = (b) => (b.travailleur_case2?.choix ? b.travailleur_case2.taux : null);
+const workerDetail = (n) => { const v = n.r?.jeu_sprt_nouveau?.bilan?.travailleur_case2; return v?.choix ? `the worker ${v.travailleur} of ${v.choix} times` : ""; };
+// The Cards action (bilan.rs, action_cartes): what was chosen when the deck and the display were both offered;
+// the humans: our replays of BGA games on the series' map (HUMAINS.cartes, as the page).
+const cardsChoice = (situation, pick) => (b) => b.action_cartes?.[situation]?.[pick] ?? null;
+const humanCards = (situation, pick) => () => HUMAINS?.cartes?.[situation]?.[pick] ?? null;
+const PICKS = [["pioche", "deck"], ["vitrine", "display"], ["snap", "snap"]];
+const cardsChart = (id, titre, situation, picks) => ({ id, titre, fmt: pct1, pourcent: true, stats: [
+  ...picks.map(([p, w]) => ({ id: `${id}_sprt_${p}`, nom: `SPRT: ${w}`, val: sprtBilan(cardsChoice(situation, p)), defaut: true, sens: "humain", humain: humanCards(situation, p) })),
+  ...picks.map(([p, w]) => ({ id: `${id}_auto_${p}`, nom: `Self-play: ${w}`, val: playsBilan(cardsChoice(situation, p)), sens: "humain", humain: humanCards(situation, p) })),
+] });
+const onlyAll = (k) => k === "toutes";
+const ACTION_CHARTS = [
+  ...pairOf("force5", "Action strength 5 or more (slot and X tokens)",
+    strengthChart("force5_sprt", "Action strength 5 or more (slot and X tokens): SPRT", strong, sprtBilan, () => true),
+    strengthChart("force5_auto", "Action strength 5 or more: self-play", strong, playsBilan, () => true)),
+  ...pairOf("force12", "Action strength 1 or 2",
+    strengthChart("force12_sprt", "Action strength 1 or 2: SPRT", weak, sprtBilan, onlyAll),
+    strengthChart("force12_auto", "Action strength 1 or 2: self-play", weak, playsBilan, onlyAll)),
+  ...pairOf("amel", "Action cards upgraded (side II): share of players",
+    upgradeChart("amel_sprt", "Action cards upgraded (side II): share of players, SPRT", "pris", sprtBilan, pct1, true),
+    upgradeChart("amel_auto", "Action cards upgraded: share of players, self-play", "pris", playsBilan, pct1, true)),
+  upgradeChart("amel_rang", "Action cards upgraded: in which order on average (1: the first), SPRT", "rang_moyen", sprtBilan, f1, false),
+  upgradeChart("amel_tour", "Action cards upgraded: at which turn on average, SPRT", "tour_moyen", sprtBilan, f1, false),
+  { id: "travailleur_2pc", titre: "At 2 conservation points: hire a worker instead of upgrading an action card (share of the choices)", fmt: pct1, pourcent: true, stats: [
+    { id: "trav2_sprt", nom: "SPRT", val: sprtBilan(workerAtTwo), detail: workerDetail, defaut: true, sens: "humain", humain: humanOf(workerAtTwo) },
+    { id: "trav2_auto", nom: "Self-play (with the wheel travailleur=0.02)", val: playsBilan(workerAtTwo), defaut: true, sens: "humain", humain: humanOf(workerAtTwo) },
+  ] },
+  cardsChart("cartes_snap", "Cards action with a snap offered: what was chosen", "snap_possible", PICKS),
+  cardsChart("cartes_vitrine", "Cards action with only the display in range: what was chosen", "vitrine_possible", PICKS.slice(0, 2)),
+];
+
+// Exploration (step 6, 2026-12-18): how far the self-play explores, read in its large searches (bilan.rs,
+// exploration; a4e-exploration.md, E1 and E2), as the page's table: the visits of the favourite option, the
+// moves played less visited than it, by band of the player's turns, and the options with 5 % of the visits
+// or more. Self-play only (the SPRT does not explore); no best (more or less is neither better nor worse).
+// Four bands since 2026-12-15 (those of `hors_favorite`); three before, the last for turn 21 and later: dashed.
+const BANDS = ["turns 1–10", "turns 11–20", "turns 21–30", "turn 31 and later"];
+const explored = (b) => (b.exploration?.grandes_recherches ? b.exploration : null);
+const threeBands = (n) => n.jeux.some((p) => (explored(p.bilan)?.ecart || []).length === 3);
+const THREE_BANDS = "three bands then: this one is turn 21 and later";
+const bandChart = (id, titre, key) => ({ id, titre, fmt: pct1, pourcent: true,
+  stats: BANDS.map((w, i) => ({ id: `${id}_${i}`, nom: `Self-play: ${w}`, val: playsBilan((b) => explored(b)?.[key]?.[i] ?? null), defaut: true,
+    ...(i === 2 ? { ancien: threeBands, note: THREE_BANDS } : {}) })) });
+const EXPLORATION_CHARTS = [
+  bandChart("favorite", "Visits of the favourite option, in the self-play's large searches", "favorite"),
+  bandChart("ecart", "Moves played less visited than the favourite, in the self-play", "ecart"),
+  { id: "options_5", titre: "Options with 5% of the visits or more, per large search of the self-play", fmt: f2, stats: [
+    { id: "options_5", nom: "Self-play: options at 5% or more", val: playsBilan((b) => explored(b)?.options_5 ?? null), defaut: true },
+  ] },
+];
+
+// Zoo map (step 7, 2026-12-18): the page's tables of the map's left column (project bonuses), the bonus tiles,
+// the universities and the partner zoos as curves, and its heat map with a slider over the networks (the user,
+// QP.3: « un curseur »).
+const zooPlan = () => ETAT?.config?.plan || "2a";
+// The left column (bilan.rs, bonus_projets: « Case 3 : +5 argent, à chaque pause »), its spaces in order; the
+// humans: our replays of BGA games of the same map (HUMAINS.colonne, keyed by the bonus without its space).
+const BONUS_EN = { "Snap : 1 carte de la vitrine, à chaque pause": "Snap: 1 card from display, at each break",
+  "Enclos de 2 gratuit, à chaque pause": "Free size-2 enclosure, at each break", "+5 argent, à chaque pause": "+5 money, at each break",
+  "+1 PC": "+1 conservation point", "Engager un travailleur": "Hire a worker", "+12 argent": "+12 money", "+3 jeton Xs": "+3 X-tokens" };
+const bonusParts = (name) => { const m = /^Case (\d+) : (.*)$/.exec(name); return m ? [Number(m[1]), m[2]] : [99, name]; };
+const bonusName = (name) => { const [k, b] = bonusParts(name); return `${k < 99 ? `Space ${k}: ` : ""}${BONUS_EN[b] || b}`; };
+// The mean rank with the 5th project and later counted 5, as the humans' totals have it (as the page).
+const bonusRank = (v) => {
+  if (!v?.par_rang) return v?.rang_moyen ?? null;
+  const k = v.par_rang.reduce((s, x) => s + x[1], 0);
+  return k ? v.par_rang.reduce((s, x, i) => s + (i + 1) * x[1], 0) / k : null;
+};
+// The bonuses of the newest SPRT's column (the series' map), by space.
+const bonusNames = () => {
+  const last = [...RAPPORTS].reverse().find((r) => Object.keys(r.jeu_sprt_nouveau?.bilan?.bonus_projets || r.bilan?.bonus_projets || {}).length);
+  return Object.keys(last?.jeu_sprt_nouveau?.bilan?.bonus_projets || last?.bilan?.bonus_projets || {}).sort((a, b) => bonusParts(a)[0] - bonusParts(b)[0]);
+};
+const humanBonus = (name, field) => () => { const v = HUMAINS?.colonne?.bonus?.[bonusParts(name)[1]]; return v ? (field === "rang" ? v.rang_moyen : v.pris) ?? null : null; };
+const bonusChart = (id, titre, side, field, fmt, pourcent) => ({ id, titre, fmt, pourcent,
+  make: () => bonusNames().map((name) => ({ id: `${id}_${bonusParts(name)[0]}`, nom: bonusName(name), defaut: true, sens: "humain",
+    val: side((b) => { const v = b.bonus_projets?.[name]; return v ? (field === "rang" ? bonusRank(v) : v.pris) : null; }), humain: humanBonus(name, field) })) });
+// The bonus tiles of the conservation track (bilan.rs, tuiles_offertes, tuiles_piste): one tile at a time, chosen
+// in the chart's list (fifteen tiles and two options without a tile would not fit one chart); the humans: our
+// replays of BGA games, every map (HUMAINS.partie).
+const TILE_ALTERNATIVES = { "5 argent": "5 money (no tile)", "+1 attrait": "+1 appeal (no tile)" };
+const tileNames = () => {
+  const names = new Set(), last = RAPPORTS.at(-1)?.jeu_sprt_nouveau?.bilan?.tuiles_offertes || {};
+  for (const r of RAPPORTS) for (const b of [r.jeu_sprt_nouveau?.bilan, r.bilan]) Object.keys(b?.tuiles_offertes || {}).forEach((n) => names.add(n));
+  Object.keys(HUMAINS?.partie?.bilan?.tuiles_offertes || {}).forEach((n) => names.add(n));
+  // The tiles most offered in the newest SPRT first; the options without a tile last.
+  return [...names].sort((x, y) => (x in TILE_ALTERNATIVES) - (y in TILE_ALTERNATIVES) || (last[y]?.offerte ?? 0) - (last[x]?.offerte ?? 0) || x.localeCompare(y));
+};
+const tileTaken = (name) => (b) => b.tuiles_offertes?.[name]?.taux ?? null;
+const tileDetail = (name, of) => (n) => { const b = of(n); const v = b?.tuiles_offertes?.[name]; return v ? `taken ${v.prise} of ${v.offerte}` : ""; };
+const sprtOf = (n) => n.r?.jeu_sprt_nouveau?.bilan ?? null;
+// A bilan's players per game: one for a side of the SPRT (`joueur` A or B), two otherwise (as the page).
+const tilesPerPlayer = (b) => (b?.tuiles_piste && Object.keys(b.tuiles_piste).length ? Object.values(b.tuiles_piste).reduce((x, y) => x + y, 0) / (b.joueur ? 1 : 2) : null);
+// The universities (bilan.rs, universites): the three others, and the six animal ones, each and together (the
+// wheel pushes them as one family); the humans: our replays of BGA games of the series' map (HUMAINS.universites).
+const UNIV_OTHERS = [["Hand limit", "Hand limit"], ["Double research", "Double research"], ["Research and reputation", "Research and reputation"]];
+const UNIV_ANIMALS = [["Bird university", "Bird"], ["Predator university", "Predator"], ["Primate university", "Primate"],
+  ["Herbivore university", "Herbivore"], ["Reptile university", "Reptile"], ["Sea animal university", "Sea animal"]];
+const univ = (m, name, field) => m?.[name]?.[field] ?? null;
+const univFamily = (m, field) => (m && UNIV_ANIMALS.some(([n]) => m[n]) ? UNIV_ANIMALS.reduce((s, [n]) => s + (m[n]?.[field] ?? 0), 0) : null);
+const humanUniv = () => HUMAINS?.universites?.universites;
+const univCurves = (id, side, field) => [
+  ...UNIV_OTHERS.map(([n, nom]) => ({ id: `${id}_${n}`, nom, val: side((b) => (b.universites && Object.keys(b.universites).length ? univ(b.universites, n, field) ?? 0 : null)), defaut: true, sens: "humain", humain: () => univ(humanUniv(), n, field) })),
+  { id: `${id}_animal`, nom: "An animal university (the six together)", val: side((b) => (b.universites && Object.keys(b.universites).length ? univFamily(b.universites, field) ?? 0 : null)), defaut: true, sens: "humain", humain: () => univFamily(humanUniv(), field) },
+];
+const UNIV_COUNTS = [["0", "none"], ["1", "1"], ["2", "2"], ["3", "3"]];
+// The partner zoos (bilan.rs, zoos_partenaires); the humans: our replays of BGA games, every map.
+const zp = (b) => b.zoos_partenaires;
+const ZP_COUNTS = [["0", "none"], ["1", "1"], ["2", "2"], ["3", "3"], ["4+", "4 or more"]];
+const zpWhen = (b) => (zp(b)?.par_joueur && b.tours?.moyenne ? zp(b).tour_moyen / b.tours.moyenne : null);
+// The special enclosures (bilan.rs, enclos_speciaux; the user, 2026-12-18: « Number of games WITHOUT a large
+// aquarium. Et d'autres stats à part: games without aviary, games without reptile house », then « percentage of
+// games »): the share of the players who end a game without one, bought or free; one chart each. The humans: our
+// replays of BGA games, every map.
+const enclosureWithout = (name) => (b) => b.enclos_speciaux?.[name]?.sans ?? null;
+const enclosureDetail = (name, of) => (n) => { const v = of(n)?.enclos_speciaux?.[name]; return v ? `${f2(v.par_joueur)} built per player` : ""; };
+const enclosureChart = (id, name, titre) => ({ id, titre, fmt: pct1, pourcent: true, stats: [
+  { id: `${id}_sprt`, nom: "SPRT", val: sprtBilan(enclosureWithout(name)), detail: enclosureDetail(name, sprtOf), defaut: true, sens: "humain", humain: humanOf(enclosureWithout(name)) },
+  { id: `${id}_auto`, nom: "Self-play", val: playsBilan(enclosureWithout(name)), defaut: true, sens: "humain", humain: humanOf(enclosureWithout(name)) },
+] });
+const ZOO_CHARTS = [
+  enclosureChart("sans_grand_aquarium", "Large Aquarium", "Games without a Large Aquarium (share of players who never build one)"),
+  enclosureChart("sans_voliere", "Large Bird Aviary", "Games without a Large Bird Aviary (share of players)"),
+  enclosureChart("sans_vivarium", "Reptile House", "Games without a Reptile House (share of players)"),
+  // The two others (the user, the same day: « ajoute aussi petting zoo et small aquarium »).
+  enclosureChart("sans_petting_zoo", "Petting Zoo", "Games without a Petting Zoo (share of players)"),
+  enclosureChart("sans_petit_aquarium", "Small Aquarium", "Games without a Small Aquarium (share of players)"),
+  ...pairOf("colonne", "Project bonuses (map's left column): taken",
+    bonusChart("colonne_sprt", "Project bonuses (map's left column): taken, SPRT", sprtBilan, "pris", pct1, true),
+    bonusChart("colonne_auto", "Project bonuses: taken, self-play", playsBilan, "pris", pct1, true)),
+  bonusChart("colonne_rang", "Project bonuses: at which project on average (5th and later count 5), SPRT", sprtBilan, "rang", f1, false),
+  { id: "tuile", titre: "Bonus tile (conservation track): taken when offered", fmt: pct1, pourcent: true, cotes: true,
+    choix: { options: () => tileNames().map((n) => [n, TILE_ALTERNATIVES[n] || n]) },
+    make: (name) => [
+      { id: "tuile_sprt", nom: "SPRT", val: sprtBilan(tileTaken(name)), detail: tileDetail(name, sprtOf), defaut: true, sens: "humain", humain: humanOf(tileTaken(name)) },
+      { id: "tuile_auto", nom: "Self-play", val: playsBilan(tileTaken(name)), defaut: true, sens: "humain", humain: humanOf(tileTaken(name)) },
+    ] },
+  { id: "tuiles_joueur", titre: "Bonus tiles taken per player", fmt: f2, stats: [
+    { id: "tuiles_sprt", nom: "SPRT", val: sprtBilan(tilesPerPlayer), defaut: true, sens: "humain", humain: humanOf(tilesPerPlayer) },
+    { id: "tuiles_auto", nom: "Self-play", val: playsBilan(tilesPerPlayer), defaut: true, sens: "humain", humain: humanOf(tilesPerPlayer) },
+  ] },
+  ...pairOf("univ", "Universities taken (share of players)",
+    { id: "univ_sprt", titre: "Universities taken (share of players): SPRT", fmt: pct1, pourcent: true, stats: univCurves("univ_sprt", sprtBilan, "pris") },
+    { id: "univ_auto", titre: "Universities taken: self-play", fmt: pct1, pourcent: true, stats: univCurves("univ_auto", playsBilan, "pris") }),
+  { id: "univ_animales", titre: "Animal universities taken, each: SPRT", fmt: pct1, pourcent: true,
+    stats: UNIV_ANIMALS.map(([n, nom]) => ({ id: `univ_an_${n}`, nom, val: sprtBilan((b) => (b.universites && Object.keys(b.universites).length ? univ(b.universites, n, "pris") ?? 0 : null)), defaut: true, sens: "humain", humain: () => univ(humanUniv(), n, "pris") })) },
+  { id: "univ_premiere", titre: "The first university taken (share of players): SPRT", fmt: pct1, pourcent: true, stats: univCurves("univ_premiere", sprtBilan, "premiere") },
+  { id: "univ_nombre", titre: "Universities per player: share of players taking none, 1, 2, 3", fmt: pct1, pourcent: true, stats: [
+    ...UNIV_COUNTS.map(([k, w]) => ({ id: `univ_n_sprt_${k}`, nom: `SPRT: ${w}`, val: sprtBilan((b) => b.universites_par_joueur?.[k] ?? null), defaut: true, sens: "humain", humain: () => HUMAINS?.universites?.par_joueur?.[k] ?? null })),
+    ...UNIV_COUNTS.map(([k, w]) => ({ id: `univ_n_auto_${k}`, nom: `Self-play: ${w}`, val: playsBilan((b) => b.universites_par_joueur?.[k] ?? null), sens: "humain", humain: () => HUMAINS?.universites?.par_joueur?.[k] ?? null })),
+  ] },
+  { id: "zp_joueur", titre: "Partner zoos per player", fmt: f2, stats: [
+    { id: "zp_sprt", nom: "SPRT", val: sprtBilan((b) => zp(b)?.par_joueur ?? null), defaut: true, sens: "humain", humain: humanOf((b) => zp(b)?.par_joueur) },
+    { id: "zp_auto", nom: "Self-play", val: playsBilan((b) => zp(b)?.par_joueur ?? null), defaut: true, sens: "humain", humain: humanOf((b) => zp(b)?.par_joueur) },
+  ] },
+  { id: "zp_repartition", titre: "Partner zoos: share of players taking none, 1, 2, 3, 4 or more, SPRT", fmt: pct1, pourcent: true,
+    stats: ZP_COUNTS.map(([k, w]) => ({ id: `zp_n_${k}`, nom: w, val: sprtBilan((b) => zp(b)?.repartition?.[k] ?? null), defaut: true, sens: "humain", humain: humanOf((b) => zp(b)?.repartition?.[k]) })) },
+  { id: "zp_quand", titre: "Partner zoos: the turn of one, as a share of the game", fmt: pct1, pourcent: true, stats: [
+    { id: "zp_quand_sprt", nom: "SPRT", val: sprtBilan(zpWhen), defaut: true, sens: "humain", humain: humanOf(zpWhen) },
+    { id: "zp_quand_auto", nom: "Self-play", val: playsBilan(zpWhen), defaut: true, sens: "humain", humain: humanOf(zpWhen) },
+  ] },
+];
+
+// The zoo map's heat maps (bilan.rs, zoo; as the page): where the first building goes, and what is covered at the
+// end, the share of players by cell. A slider picks the network (the user, QP.3): its side of its SPRT, its
+// self-play as champion (the generations averaged), and the humans: our replays of BGA games of the same map.
+// One colour scale per row for every network and the humans, so a share keeps its colour (the user, 2026-12-18:
+// on the page, the humans' colours moved with the switch).
+const ZOO_RAMP = ["#0f4a96", "#1b64be", "#257de0", "#519ced", "#84b9f3", "#b6d5f8", "#efefef",
+  "#f9c9c6", "#f4a19c", "#ee7671", "#ec4647", "#c9302f", "#9c2020"];
+const ZOO_RAMP_DARK = ["#84b9f3", "#519ced", "#338ced", "#2370cd", "#1b4f8f", "#24384f", "#383838",
+  "#5a2c2c", "#8a3333", "#b83c3c", "#eb6263", "#f28d88", "#f8b4b0"];
+const zooRamp = () => (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? ZOO_RAMP_DARK : ZOO_RAMP);
+// The fill of a share on a row whose highest share is `top`, and the ink that reads on it (by its luminance).
+function zooColour(v, top) {
+  const fill = zooRamp()[top > 0 ? Math.round(12 * Math.min(1, v / top)) : 0];
+  const lin = (k) => { const c = parseInt(fill.slice(k, k + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return [fill, 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5) < 0.3 ? "#ffffff" : "#1d1d1b"];
+}
+function zooSvg(z, which, top) {
+  const s = 16, h = Math.sqrt(3) * s, cols = z.colonnes || [], players = z.joueurs;
+  const W = 2 * s + 1.5 * s * (cols.length - 1) + 2;
+  const H = Math.max(...cols.map((n, c) => h * (n + (c % 2 ? 0 : 0.5)))) + 2;
+  const set = (xs) => new Set((xs || []).map((c) => `${c[0]},${c[1]}`));
+  const water = set(z.eau), rock = set(z.rocher), up = set(z.build2), bonus = set(z.bonus);
+  let out = `<svg viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" width="${W.toFixed(0)}" height="${H.toFixed(0)}" role="img">`;
+  cols.forEach((n, c) => {
+    for (let r = 0; r < n; r++) {
+      const k = `${c},${r}`, v = z[which]?.[k] ?? 0;
+      const cx = 1 + s + 1.5 * s * c, cy = 1 + h * (r + 0.5 + (c % 2 ? 0 : 0.5));
+      const pts = [0, 60, 120, 180, 240, 300].map((a) => `${(cx + s * Math.cos(a * Math.PI / 180)).toFixed(1)},${(cy + s * Math.sin(a * Math.PI / 180)).toFixed(1)}`).join(" ");
+      const [fill, ink] = zooColour(v, top);
+      const marks = [water.has(k) ? "≈" : "", rock.has(k) ? "▲" : "", up.has(k) ? "II" : "", bonus.has(k) ? "★" : ""].join("");
+      const kinds = [water.has(k) && "water", rock.has(k) && "rock", up.has(k) && "Build II", bonus.has(k) && "placement bonus"].filter(Boolean);
+      const n100 = 100 * v, label = v <= 0 ? "0" : n100 < 1 ? "<1" : String(Math.round(n100));
+      const tip = `[${c}, ${r}]${kinds.length ? " · " + kinds.join(", ") : ""} · ${n100.toFixed(1)}${PCT}` + (players ? ` (${Math.round(v * players)} players of ${players})` : "");
+      out += `<g><title>${tip}</title><polygon points="${pts}" fill="${fill}" stroke="var(--fond)" stroke-width="2"/>`;
+      if (marks) out += `<text x="${cx.toFixed(1)}" y="${(cy - s * 0.38).toFixed(1)}" text-anchor="middle" fill="${ink}" style="font-size:7px">${marks}</text>`;
+      out += `<text x="${cx.toFixed(1)}" y="${(cy + 3 + (marks ? 3 : 0)).toFixed(1)}" text-anchor="middle" fill="${ink}">${label}</text></g>`;
+    }
+  });
+  return out + "</svg>";
+}
+// The first building: the player's first `BuildingPlaced` (bilan.rs, zoo_cells_of), whatever it is, bought or free
+// (the user, 2026-12-18: « peu importe le build »): a standard or special enclosure, a kiosk, a pavilion, a sponsor's
+// unique building; the free size-2 enclosure of the left column or of a tile too.
+const ZOO_ROWS = [["premier", "First building (any kind)"], ["fin", "Covered at the end"]];
+const zooSprt = (n) => n.r?.jeu_sprt_nouveau?.bilan?.zoo?.[zooPlan()] ?? null;
+// A champion's self-play: its generations' maps, each cell's share averaged, the players added.
+function zooAuto(n) {
+  const ms = n.jeux.map((p) => p.bilan.zoo?.[zooPlan()]).filter(Boolean);
+  if (!ms.length) return null;
+  const out = { ...ms[0], joueurs: ms.reduce((s, z) => s + (z.joueurs || 0), 0) };
+  for (const [which] of ZOO_ROWS) {
+    const cells = new Set(ms.flatMap((z) => Object.keys(z[which] || {})));
+    out[which] = Object.fromEntries([...cells].map((k) => [k, ms.reduce((s, z) => s + (z[which]?.[k] ?? 0), 0) / ms.length]));
+  }
+  return out;
+}
+const zooHuman = () => HUMAINS?.partie?.bilan?.zoo?.[zooPlan()] ?? null;
+const ZOO_BLOC = {
+  list: [],
+  // The slider's networks: those of the period with a map counted; the scale of each row over every network
+  // (crowned or not, whatever the period) and the humans.
+  draw(nets) {
+    this.list = nets.filter((n) => zooSprt(n) || zooAuto(n));
+    const maps = networks(RAPPORTS).flatMap((n) => [zooSprt(n), zooAuto(n)]).concat([zooHuman()]).filter(Boolean);
+    this.top = Object.fromEntries(ZOO_ROWS.map(([w]) => [w, Math.max(0, ...maps.flatMap((z) => Object.values(z[w] || {})))]));
+    if (!this.list.length) return `<div class="doux">The map is counted since 17 December: no network of this period has it.</div>`;
+    return `<h3>Zoo map ${zooPlan()}: where the first building goes, and what is covered at the end (share of players, %)</h3>`
+      + `<div class="curseur"><button type="button" data-pas="-1" aria-label="Previous network">◀</button>`
+      + `<input type="range" min="0" max="${this.list.length - 1}" step="1" data-curseur="zoo" aria-label="Network">`
+      + `<button type="button" data-pas="1" aria-label="Next network">▶</button><span id="zoo-reseau"></span></div>`
+      + `<div class="defile"><table class="zoo" id="zoo-cartes"></table></div>`
+      + `<div class="doux cles-zoo">≈ water · ▲ rock · II Build II · ★ placement bonus; the exact figures on hover. The first building is any`
+      + ` building, bought or free: a standard or special enclosure, a kiosk, a pavilion, a sponsor's building.</div>`;
+  },
+  index() {
+    const g = SET.curseurs.zoo, i = this.list.findIndex((n) => n.generation === g);
+    return i >= 0 ? i : this.list.length - 1;
+  },
+  fill() {
+    if (!this.list.length) return;
+    const i = this.index(), n = this.list[i], H = zooHuman();
+    document.querySelector('input[data-curseur="zoo"]').value = String(i);
+    $("zoo-reseau").textContent = `${netName(n)} · ${netRank(n)} · ${playsText(n)}`;
+    const cols = [["SPRT: its side of its SPRT", zooSprt(n)], ["Self-play: its games as champion", zooAuto(n)], ...(H ? [[`Humans: our BGA games, ${H.joueurs} players`, H]] : [])];
+    const ramp = zooRamp();
+    let t = "<tr><th></th>" + cols.map(([w, z]) => `<th>${w}${z?.joueurs ? `<span class="net">${z.joueurs} players</span>` : ""}</th>`).join("") + "</tr>";
+    for (const [which, label] of ZOO_ROWS) {
+      const legend = `<div class="legende">0 <span class="rampe" style="background:linear-gradient(90deg, ${ramp.join(", ")})"></span> ${Math.round(100 * this.top[which])}${PCT}</div>`;
+      t += `<tr><td>${label}${legend}</td>` + cols.map(([, z]) => `<td>${z ? zooSvg(z, which, this.top[which]) : "—"}</td>`).join("") + "</tr>";
+    }
+    $("zoo-cartes").innerHTML = t;
+  },
+};
+
+// The experts' maps, at the bottom of the Zoo map tab (the user, 2026-12-18: « Les zoo maps que les experts jouent
+// dessus en ce moment. C'est strictement pour moi, une aide mémoire à savoir de quoi a l'air le zoo déjà »): the 13 maps
+// of our BGA games since June, drawn from the engine's data (tools/generations.py, expert_maps, /plans), with BGA's
+// text of each map's ability. This computer's page only: the public copy never asks for them.
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many ?? one + "s"}`;
+// A reward printed on a map (the engine's `Reward`, data/mod.rs): its short label on a space, and its full text.
+const REWARDS = {
+  none: [() => "", () => "nothing"],
+  money: [(r) => `$${r.amount}`, (r) => `${r.amount} money`],
+  appeal: [(r) => `+${r.amount} ap.`, (r) => `${r.amount} appeal`],
+  reputation: [(r) => `Rep +${r.amount}`, (r) => `${r.amount} reputation`],
+  conservation: [(r) => `${r.amount} CP`, (r) => plural(r.amount, "conservation point")],
+  x_tokens: [(r) => `X ${r.amount}`, (r) => plural(r.amount, "X-token")],
+  hire_worker: [() => "Worker", () => "hire an association worker"],
+  upgrade_action_card: [() => "Upgr.", () => "upgrade an action card"],
+  card_from_deck: [(r) => (r.amount > 1 ? `${r.amount} cards` : "Card"), (r) => `draw ${plural(r.amount, "card")} from the deck`],
+  card_in_reputation_range: [(r) => (r.amount > 1 ? `${r.amount} cards` : "Card"), (r) => `${plural(r.amount, "card")} from the display, in reputation range`],
+  card_from_deck_or_range: [(r) => (r.amount > 1 ? `${r.amount} cards` : "Card"), (r) => `${plural(r.amount, "card")}, each from the deck or from the display in reputation range`],
+  snap: [() => "Snap", () => "snap: 1 card from the display, regardless of reputation"],
+  place_enclosure: [(r) => `Encl. ${r.size}`, (r) => `a free size-${r.size} standard enclosure`],
+  play_sponsor_for_money: [() => "Sp. $", () => "play a sponsor from hand, paying its level in money"],
+  clever: [() => "Clever", () => "Clever: after the action, put any action card on slot 1"],
+  determination: [() => "Determ.", () => "Determination: one more turn, even once a break or the game end is triggered"],
+  university: [() => "Univ.", () => "a university, without a worker"],
+  partner_zoo: [() => "Partner", () => "a partner zoo, without a worker"],
+  multiplier: [() => "Mult.", () => "a Multiplier token on an action card"],
+  wild_project_icon: [() => "Wild", () => "any icon, to support a base conservation project"],
+  ignore_conditions: [(r) => `Ign. ${r.amount}`, (r) => `ignore ${plural(r.amount, "condition")} of an animal played`],
+  place_kiosks_or_pavilions: [(r) => `Kiosk ×${r.amount}`, (r) => `${r.amount} free kiosks or pavilions`],
+  extra_shift: [() => "Shift", () => "Extra Shift: bring back 1 association worker"],
+  adapt: [(r) => `Adapt ${r.draw}`, (r) => `Adapt ${r.draw}: draw ${plural(r.draw, "final scoring card")}, then discard ${r.discard}`],
+  special_enclosure: [() => "Special", (r) => `a free Reptile House or Large Bird Aviary${r.large_aquarium ? " or Large Aquarium" : ""}, without Build II`],
+  scavenging: [(r) => `Scav. ${r.amount}`, (r) => `Scavenging ${r.amount}: draw ${r.amount} from the shuffled discard, keep 1`],
+  mark: [(r) => `Mark ${r.amount}`, (r) => `Mark ${r.amount}: your token on ${plural(r.amount, "animal")} of the display`],
+  repeat: [(r) => `${r.times}× ${rewardShort(r.reward)}`, (r) => `${r.times} times: ${rewardText(r.reward)}`],
+  all: [(r) => r.rewards.map(rewardShort).join(" + "), (r) => r.rewards.map(rewardText).join(", and ")],
+  search_person_sponsor: [() => "Person", () => "find a person sponsor (the deck revealed until one)"],
+  play_person_sponsor: [() => "Person", () => "play a person sponsor from hand, free, without strength"],
+  wave: [() => "Wave", () => "the wave: discard display folder 1, then fill the display"],
+  shark_attack: [(r) => `Shark ${r.amount}`, (r) => `Shark Attack ${r.amount}: discard up to ${plural(r.amount, "animal")} of the display in range, gain half their appeal`],
+  store: [() => "Store", () => "Store: 1 hand card under the map (3 slots)"],
+  cut_down: [() => "Cut", () => "Cut Down: remove 1 empty standard enclosure, its cost back"],
+  hunter: [(r) => `Hunter ${r.amount}`, (r) => `Hunter ${r.amount}: reveal ${r.amount} cards, keep 1 animal`],
+  hide_strength: [() => "Hide", () => "hide the leftmost open action strength"],
+  animal_magnet: [() => "Magnet", () => "Animal Magnet: every animal of the display into hand"],
+  place_kiosk: [() => "Kiosk", () => "a free kiosk"],
+  pouch: [(r) => `Pouch ${r.amount}`, (r) => `Pouch ${r.amount}: tuck up to ${plural(r.amount, "hand card")} under the map, 2 appeal each`],
+  to_confirm: [() => "?", (r) => r.description || "not identified"],
+};
+const rewardShort = (r) => (REWARDS[r?.kind]?.[0] ?? (() => r?.kind ?? ""))(r);
+const rewardText = (r) => (REWARDS[r?.kind]?.[1] ?? (() => String(r?.kind ?? "").replace(/_/g, " ")))(r);
+const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th"];
+// BGA's text of an ability, its icons as words (« <MONEY:3> » → « 3 money »).
+const ABILITY_WORDS = { MONEY: "money", APPEAL: "appeal", TOWER: "tower", GATES: "gates", HARBOR: "harbor", INSTITUTE: "institute",
+  RESTAURANT: "restaurant", HOLLYWOOD: "Hollywood space", "HAND-CARDS": "hand card space", INCOME: "", STORE: "", QUARTERS: "" };
+const abilityText = (s) => esc(s || "").replace(/&lt;([A-Z-]+)(?::([+-]?\d+))?>/g, (all, w, n) => {
+  const word = ABILITY_WORDS[w] ?? w.toLowerCase().replace(/-/g, " ");
+  return n == null ? word : w === "STRENGTH" ? `${n} strength` : `${n} ${word}`;
+}).replace(/\s+/g, " ").replace(/ ([.:,])/g, "$1").trim();
+// The four areas of map 13, each its colour.
+const AREA_COLOURS = ["var(--serie-2)", "var(--serie-7)", "var(--serie-3)", "var(--serie-8)"];
+function expertMapSvg(m) {
+  const s = 19, h = Math.sqrt(3) * s, cols = m.column_lengths || [], f = m.features || {};
+  const W = 2 * s + 1.5 * s * (cols.length - 1) + 4, H = Math.max(...cols.map((n, c) => h * (n + (c % 2 ? 0 : 0.5)))) + 4;
+  const key = (c) => `${c[0]},${c[1]}`, set = (xs) => new Set((xs || []).map(key));
+  const water = set(m.water), rock = set(m.rock), up = set(m.build_upgrade);
+  const bonus = new Map((m.bonus || []).map((b) => [key(b.at), b.reward]));
+  // The drawn things of the map: a word on the space, and its text.
+  const feat = new Map();
+  const link = m.ability?.kind === "research_institute" ? "the institute" : "the harbor";
+  if (f.tower) feat.set(key(f.tower), ["Tower", "the observation tower"]);
+  if (f.gates) feat.set(key(f.gates), ["Gates", "the gates"]);
+  if (f.restaurant) feat.set(key(f.restaurant), ["Restau.", "the restaurant"]);
+  if (f.connect_at) feat.set(key(f.connect_at), ["Link", `covered: ${link} is connected`]);
+  (f.hollywood || []).forEach((c) => feat.set(key(c), ["Holly.", "a Hollywood space"]));
+  const start = new Set((f.start_buildings || []).flatMap((b) => b.cells.map(key)));
+  const area = new Map((f.areas || []).flatMap((a, i) => a.cells.map((c) => [key(c), i])));
+  let out = `<svg viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" width="${W.toFixed(0)}" height="${H.toFixed(0)}" role="img" aria-label="Map ${esc(m.id)}">`;
+  cols.forEach((n, c) => {
+    for (let r = 0; r < n; r++) {
+      const k = `${c},${r}`, cx = 2 + s + 1.5 * s * c, cy = 2 + h * (r + 0.5 + (c % 2 ? 0 : 0.5));
+      const hex = (rad) => [0, 60, 120, 180, 240, 300].map((a) => `${(cx + rad * Math.cos(a * Math.PI / 180)).toFixed(1)},${(cy + rad * Math.sin(a * Math.PI / 180)).toFixed(1)}`).join(" ");
+      const kind = start.has(k) ? "depart" : water.has(k) ? "eau" : rock.has(k) ? "roc" : "sol";
+      const tips = [{ depart: "a building at the start", eau: "water", roc: "rock", sol: "building space" }[kind]];
+      if (up.has(k)) tips.push("needs Build II");
+      if (feat.has(k)) tips.push(feat.get(k)[1]);
+      if (bonus.has(k)) tips.push(`placement bonus: ${rewardText(bonus.get(k))}`);
+      if (area.has(k)) tips.push(`area: ${rewardText(f.areas[area.get(k)].reward)}`);
+      out += `<g><title>${esc(tips.join(" · "))}</title><polygon class="hx-${kind}" points="${hex(s - 0.5)}" stroke="var(--fond)" stroke-width="1.5"/>`;
+      if (area.has(k)) out += `<polygon points="${hex(s - 3)}" fill="none" stroke="${AREA_COLOURS[area.get(k) % 4]}" stroke-width="2.5"/>`;
+      if (up.has(k)) out += `<polygon points="${hex(s - 3.5)}" fill="none" stroke="var(--alerte)" stroke-width="1.5" stroke-dasharray="3 2"/>`
+        + `<text x="${cx.toFixed(1)}" y="${(cy - s * 0.48).toFixed(1)}" class="hx-ii">II</text>`;
+      const lines = [feat.get(k)?.[0], start.has(k) ? "Start" : null, bonus.has(k) ? rewardShort(bonus.get(k)) : null].filter(Boolean);
+      lines.forEach((t, i) => { out += `<text x="${cx.toFixed(1)}" y="${(cy + 3 + 9 * (i - (lines.length - 1) / 2)).toFixed(1)}"${feat.has(k) && i === 0 ? ` class="hx-trait"` : ""}>${esc(t)}</text>`; });
+      out += "</g>";
+    }
+  });
+  return out + "</svg>";
+}
+// A list of slots (« 2nd: upgrade an action card · 3rd: hire a worker »), those without a reward left out.
+const slotsText = (xs) => (xs || []).map((r, i) => (r.kind === "none" ? null : `${ORDINAL[i] ?? i + 1 + "th"}: ${esc(rewardText(r))}`)).filter(Boolean).join(" · ");
+function expertMapHtml(m) {
+  const sl = m.slots || {}, f = m.features || {};
+  const rows = [];
+  rows.push(`<li><b>Ability:</b> ${abilityText(m.capacite) || "none"}</li>`);
+  rows.push(`<li><b>Left column</b> (a project's bonus, top to bottom; ↻ again at each break):<ol>`
+    + (m.conservation_bonus || []).map((b) => `<li>${esc(rewardText(b.reward))}${b.recurring ? " ↻" : ""}</li>`).join("") + "</ol></li>");
+  const pz = slotsText(sl.partner_zoos), un = slotsText(sl.universities), wk = slotsText([{ kind: "none" }, ...(m.workers || [])]);
+  if (pz) rows.push(`<li><b>Partner zoos:</b> ${pz}</li>`);
+  if (un) rows.push(`<li><b>Universities:</b> ${un}</li>`);
+  if (sl.linked?.some((r) => r.kind !== "none")) {
+    rows.push(`<li><b>Partner zoos and universities together:</b> ` + sl.linked.map((r, i) => (r.kind === "none" ? null : `${i + 1} + ${i + 1}: ${esc(rewardText(r))}`)).filter(Boolean).join(" · ") + "</li>");
+  }
+  if (wk) rows.push(`<li><b>Workers:</b> ${wk}</li>`);
+  if (f.areas?.length) {
+    rows.push(`<li><b>Areas</b> (fully covered: at once, then at each break): ` + f.areas.map((a, i) => `<span class="plan-zone" style="border-color:${AREA_COLOURS[i % 4]}"></span>${esc(rewardText(a.reward))}`).join(" · ") + "</li>");
+  }
+  const own = m.id === zooPlan() ? ` <span class="doux">(the series' map)</span>` : "";
+  return `<div class="plan-expert"><h4>${esc(m.id)} · ${esc(m.name)}${own}</h4>${expertMapSvg(m)}<ul>${rows.join("")}</ul></div>`;
+}
+const ZOO_MAPS = {
+  etat: null,
+  // Asked for once, the first time the tab is shown; again later if the program did not have them yet.
+  async draw() {
+    const box = document.querySelector('.fin[data-tab="zoo"]');
+    if (!box || PUBLIC || this.etat) return;
+    this.etat = "attente";
+    try {
+      const r = await fetch("/plans");
+      if (!r.ok) throw new Error(String(r.status));
+      const maps = await r.json();
+      box.innerHTML = `<h3>The maps the experts play today: the 13 of our BGA games since June</h3>`
+        + `<div class="doux cles-zoo">Drawn from the engine's data, BGA's text for the ability. <span class="hx-cle hx-sol"></span> building space`
+        + ` · <span class="hx-cle hx-eau"></span> water · <span class="hx-cle hx-roc"></span> rock · red dashes: needs Build II; a space's full text on hover.</div>`
+        + `<div class="plans-experts">${maps.map(expertMapHtml).join("")}</div>`;
+      this.etat = "ok";
+    } catch (e) {
+      box.innerHTML = `<div class="doux">The experts' maps come with the program's next start (between two generations).</div>`;
+      this.etat = null;
+    }
+  },
+};
+
+// Cards (step 8, 2026-12-18; the user, QP.4: « oui, une liste », and « une liste des 20 cartes les plus off en
+// terme de played par le bot vs humains, et les 20 cartes les plus spot on »). Every animal and sponsor: played
+// when the player had it, one card at a time chosen in a list where its name can be typed; above, the 20 cards
+// the furthest from the humans and the 20 the closest. Then the opening hand, the final scoring cards (one at a
+// time) and the Marine Worlds draft (one action card at a time). The humans: our replays of BGA games, every map.
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+// A card's image (the user, 2026-12-18: « hover la carte nous la montre après une seconde de hovering le nom »): the 7
+// sheets of ssimeonoff.github.io/ark-nova the game's interface uses (ui/public/cards, the same table as
+// ui/src/lib/sprites.ts), served by this computer's page only (tools/generations.py, /cartes-images/): the drawings
+// are the game publisher's, so the public copy has no image. A card is 240 × 334 pixels, its number in cartes.json.
+const CARD_W = 240, CARD_H = 334;
+const SHEET_ROWS = [0, 336, 671, 1006, 1341, 1676, 2011];
+const SHEETS = [
+  { file: "cards1.jpg", width: 1440, height: 670, columns: 6, cards: [[1, 11]] },
+  { file: "cards2.jpg", width: 1440, height: 670, columns: 6, cards: [[101, 112]] },
+  { file: "cards3.jpg", width: 2400, height: 2346, columns: 10, cards: [[113, 132], [201, 249]] },
+  { file: "cards4.jpg", width: 2400, height: 2346, columns: 10, cards: [[250, 264], [401, 454]] },
+  { file: "cards5.jpg", width: 2400, height: 2346, columns: 10, cards: [[455, 523]] },
+  { file: "cards6.jpg", width: 2400, height: 2346, columns: 10, cards: [[524, 528]] },
+  { file: "cards7.jpg", width: 2400, height: 2346, columns: 10, cards: [[529, 560], [265, 280], [133, 139], [12, 17]] },
+];
+const SPRITES = new Map();
+for (const sh of SHEETS) {
+  let i = 0;
+  for (const [lo, hi] of sh.cards) {
+    for (let n = lo; n <= hi; n++, i++) SPRITES.set(n, { sh, x: (i % sh.columns) * CARD_W, y: SHEET_ROWS[Math.floor(i / sh.columns)] });
+  }
+}
+// The image of a zoo card by its name (animals and sponsors: numbers 101 and up), or null.
+function cardSprite(name) {
+  if (PUBLIC || !CARTES) return null;
+  const i = CARTES.at.get(name);
+  const n = i == null ? null : CARTES.noms[i][2];
+  return n >= 100 ? SPRITES.get(n) ?? null : null;
+}
+// Shown after a second over a card's name, near the pointer; gone when the pointer leaves the name.
+const CARD_DELAY = 1000;
+let cardTimer = null;
+function hideCardImage() {
+  clearTimeout(cardTimer);
+  cardTimer = null;
+  const el = document.getElementById("carte-image");
+  if (el) el.hidden = true;
+}
+function showCardImage(name, x, y) {
+  const s = cardSprite(name);
+  if (!s) return;
+  let el = document.getElementById("carte-image");
+  if (!el) { el = document.createElement("div"); el.id = "carte-image"; el.className = "carte-image"; document.body.appendChild(el); }
+  el.style.backgroundImage = `url(/cartes-images/${s.sh.file})`;
+  el.style.backgroundSize = `${s.sh.width}px ${s.sh.height}px`;
+  el.style.backgroundPosition = `${-s.x}px ${-s.y}px`;
+  // Right of the pointer, or left when there is no room; kept inside the window.
+  const left = x + 18 + CARD_W <= innerWidth ? x + 18 : Math.max(4, x - 18 - CARD_W);
+  el.style.left = `${left}px`;
+  el.style.top = `${Math.max(4, Math.min(y - CARD_H / 2, innerHeight - CARD_H - 4))}px`;
+  el.hidden = false;
+}
+
+// cartes.json made easy to read: a card's place by its name, a generation's counts by its number.
+function indexCards(c) {
+  if (!c?.noms) return null;
+  return { noms: c.noms, at: new Map(c.noms.map(([n], i) => [n, i])), gens: new Map(c.generations.map((g) => [g.generation, g])) };
+}
+// [held, played] of a card in generation g, side « auto » or « sprt ».
+const cardCount = (g, side, name) => { const e = CARTES?.gens.get(g)?.[side]; const i = CARTES?.at.get(name); return e && i != null ? e[i] : null; };
+// A network's play rate of a card: its SPRT (the new network's side), or its self-play as champion, its
+// generations pooled (the played over the held); with how many times it was held.
+function cardOf(n, side, name) {
+  const gens = side === "sprt" ? (n.r ? [n.generation] : []) : n.jeux.map((p) => p.g);
+  let held = 0, played = 0;
+  for (const g of gens) { const c = cardCount(g, side, name); if (c) { held += c[0]; played += c[1]; } }
+  return held ? { held, played, rate: played / held } : null;
+}
+const humanCard = (name) => HUMAINS?.jeu?.cartes?.[name] ?? null;
+const cardNames = () => (CARTES ? CARTES.noms.map(([n]) => n).sort((a, b) => a.localeCompare(b)) : []);
+// The 20 furthest from the humans and the 20 closest: the newest network's SPRT, or the newest self-play; the
+// cards held 30 times or more by both (as the page's « biggest gaps »).
+const TOPS_MIN = 30, TOPS_SIZE = 20;
+function cardTops(side) {
+  if (!CARTES) return null;
+  const gens = [...CARTES.gens.values()].filter((g) => g[side]).map((g) => g.generation).sort((a, b) => a - b);
+  const g = gens.at(-1);
+  if (g == null) return null;
+  const rows = CARTES.noms.map(([name, kind]) => {
+    const c = cardCount(g, side, name), h = humanCard(name);
+    if (!c || !h || c[0] < TOPS_MIN || h.eue < TOPS_MIN) return null;
+    return { name, kind, held: c[0], rate: c[1] / c[0], human: h.taux, humanHeld: h.eue, gap: c[1] / c[0] - h.taux };
+  }).filter(Boolean);
+  const off = [...rows].sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)).slice(0, TOPS_SIZE);
+  const on = [...rows].sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap)).slice(0, TOPS_SIZE);
+  return { g, off, on, counted: rows.length };
+}
+const pointsGap = (d) => `${d >= 0 ? "+" : "−"}${Math.abs(100 * d).toFixed(0)} pts`;
+const CARD_BLOC = {
+  draw() {
+    if (!CARTES) return `<div class="doux">The cards' counts come with the program's next version (cartes.json): not here yet.</div>`;
+    const side = SET.choix.tops === "auto" ? "auto" : "sprt";
+    const T = cardTops(side);
+    const pick = `<select data-choix="tops"><option value="sprt"${side === "sprt" ? " selected" : ""}>the newest network, in its SPRT</option>`
+      + `<option value="auto"${side === "auto" ? " selected" : ""}>the newest self-play</option></select>`;
+    let html = `<h3>Played when held: the bot against the humans, ${pick}</h3>`;
+    if (!T) return html + `<div class="doux">No count for this side yet.</div>`;
+    const table = (title, rows) => `<div class="top"><h4>${title}</h4><div class="defile"><table class="tops"><tr><th>Card</th><th>Bot</th><th>Humans</th><th>Bot − humans</th></tr>`
+      + rows.map((x, i) => `<tr><td><span class="rang">${i + 1}.</span> <a href="#cards" data-carte="${esc(x.name)}">${esc(x.name)}</a></td>`
+        + `<td title="held ${x.held} times">${pct1(x.rate)}</td><td title="held ${x.humanHeld} times">${pct1(x.human)}</td>`
+        + `<td class="${Math.abs(x.gap) >= 0.1 ? "loin" : ""}">${pointsGap(x.gap)}</td></tr>`).join("") + "</table></div></div>";
+    return html + `<div class="doux tops-note">Generation ${T.g}${side === "sprt" ? " (the network learned in it, its side of its SPRT)" : " (its self-play)"}; `
+      + `${T.counted} cards held ${TOPS_MIN} times or more by the bot and by the humans (our BGA games, every map). A card held 30 to 60 times`
+      + ` is about ±10 points sure: the closest are close, not exact. A name opens it in the chart below.</div>`
+      + `<div class="tops-deux">${table(`The ${TOPS_SIZE} furthest from the humans`, T.off)}${table(`The ${TOPS_SIZE} closest to the humans`, T.on)}</div>`;
+  },
+  fill() {},
+};
+const cardChart = { id: "carte", titre: "A card: played when the player had it", fmt: pct1, pourcent: true, cotes: true,
+  choix: { recherche: true, options: () => cardNames().map((n) => [n, n]), defaut: () => cardTops("sprt")?.off[0]?.name },
+  make: (name) => [
+    { id: "carte_sprt", nom: "SPRT", val: (n) => cardOf(n, "sprt", name)?.rate ?? null, detail: (n) => { const c = cardOf(n, "sprt", name); return c ? `held ${c.held} times` : ""; }, defaut: true, sens: "humain", humain: () => humanCard(name)?.taux ?? null },
+    { id: "carte_auto", nom: "Self-play", val: (n) => cardOf(n, "auto", name)?.rate ?? null, detail: (n) => { const c = cardOf(n, "auto", name); return c ? `held ${c.held} times` : ""; }, defaut: true, sens: "humain", humain: () => humanCard(name)?.taux ?? null },
+  ] };
+// The appeal of a sponsor counted on the zoo map, when played (bilan.rs, attrait_cartes; the user, 2026-12-18:
+// « combien de points en moyenne le bot fait avec native farm animals VS les humains », then « je ne veux que les
+// chiffres en appeal au moment où la carte est jouée »): per player who played it, on average. One card at a time:
+// Native Farm Animals first, the three others work the same way. The self-play: its generations pooled, each
+// weighed by the players who played the card.
+const APPEAL_NAMES = ["Native Farm Animals", "Native Seabirds", "Native Lizards", "Free-range New World Monkeys"];
+const appealSprt = (n, name) => { const v = sprtOf(n)?.attrait_cartes?.[name]; return v?.jouee ? v : null; };
+function appealPlays(n, name) {
+  let k = 0, appeal = 0, turn = 0;
+  for (const p of n.jeux) {
+    const v = p.bilan.attrait_cartes?.[name];
+    if (!v?.jouee) continue;
+    k += v.jouee;
+    appeal += v.jouee * v.attrait;
+    turn += v.jouee * v.tour_moyen;
+  }
+  return k ? { jouee: k, attrait: appeal / k, tour_moyen: turn / k } : null;
+}
+const appealHumans = (name) => { const v = humanGame()?.attrait_cartes?.[name]; return v?.jouee ? v : null; };
+const appealDetail = (v) => (v ? `played by ${v.jouee} players, at their turn ${f1(v.tour_moyen)} on average` : "");
+// Its title: the card chosen in the list, then `apres` (the user: « juste "Native Farm Animals: average appeal gained
+// when played" »).
+const appealChart = { id: "attrait_carte", titre: "", apres: ": average appeal gained when played", fmt: f1, cotes: true,
+  choix: { options: () => APPEAL_NAMES.map((n) => [n, n]) },
+  note: (name) => { const h = appealHumans(name); return h ? `Humans (our BGA games, every map): ${appealDetail(h)}.` : ""; },
+  make: (name) => [
+    { id: "attrait_sprt", nom: "SPRT", val: (n) => appealSprt(n, name)?.attrait ?? null, detail: (n) => appealDetail(appealSprt(n, name)), defaut: true, sens: "humain", humain: () => appealHumans(name)?.attrait ?? null },
+    { id: "attrait_auto", nom: "Self-play", val: (n) => appealPlays(n, name)?.attrait ?? null, detail: (n) => appealDetail(appealPlays(n, name)), defaut: true, sens: "humain", humain: () => appealHumans(name)?.attrait ?? null },
+  ] };
+// The rhinos' Assertion (bilan.rs, assertion; the user, 2026-12-18: « quelle carte le bot va chercher on average quand
+// il joue les rhinos », then « Oui, l'ajouter »): White and Indian Rhinoceros take one of the base projects not in
+// play into the hand. One project at a time: the share of the choices that take it. Then how many such choices per
+// player, and the share of the projects taken that the player supports later. The self-play: its generations
+// pooled (the choices summed; the choices per player, the mean of its generations).
+const assertionOf = (b) => (b?.assertion?.choix ? b.assertion : null);
+const assertionSprt = (n) => assertionOf(sprtOf(n));
+const assertionHumans = () => assertionOf(humanGame());
+function assertionPlays(n) {
+  const all = n.jeux.map((p) => assertionOf(p.bilan)).filter(Boolean);
+  if (!all.length) return null;
+  const out = { choix: 0, par_joueur: meanOf(n.jeux.map((p) => p.bilan.assertion?.par_joueur)), tour_moyen: 0, soutenu: 0, projets: {} };
+  for (const a of all) {
+    out.choix += a.choix;
+    out.tour_moyen += a.choix * a.tour_moyen;
+    out.soutenu += a.choix * a.soutenu;
+    for (const [k, v] of Object.entries(a.projets)) {
+      const e = (out.projets[k] ??= { offert: 0, pris: 0, soutenu: 0 });
+      e.offert += v.offert; e.pris += v.pris; e.soutenu += v.soutenu;
+    }
+  }
+  out.tour_moyen /= out.choix;
+  out.soutenu /= out.choix;
+  return out;
+}
+const projectShare = (a, name) => (a ? (a.projets[name]?.pris ?? 0) / a.choix : null);
+const projectDetail = (a, name) => { if (!a) return ""; const v = a.projets[name] || { offert: 0, pris: 0, soutenu: 0 };
+  return `taken ${v.pris} times in ${a.choix} choices (offered ${v.offert}), then supported ${v.soutenu}`; };
+const assertionWhen = (a) => (a ? `${a.choix} choices, at their turn ${f1(a.tour_moyen)} on average` : "");
+function assertionNames() {
+  const names = new Set(Object.keys(assertionHumans()?.projets || {}));
+  for (const r of RAPPORTS) for (const b of [r.jeu_sprt_nouveau?.bilan, r.bilan]) Object.keys(b?.assertion?.projets || {}).forEach((k) => names.add(k));
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+const assertionChart = { id: "assertion_projet", titre: "", apres: ": taken with a rhino (Assertion), share of the choices", fmt: pct1, pourcent: true, cotes: true,
+  choix: { options: () => assertionNames().map((k) => [k, k]), defaut: () => "Species Diversity" },
+  note: () => { const h = assertionHumans();
+    return "White and Indian Rhinoceros take one of the base projects not in play into the hand (about 10 offered)."
+      + (h ? ` Humans (our BGA games, every map): ${assertionWhen(h)}.` : ""); },
+  make: (name) => [
+    { id: "assertion_sprt", nom: "SPRT", val: (n) => projectShare(assertionSprt(n), name), detail: (n) => projectDetail(assertionSprt(n), name), defaut: true, sens: "humain", humain: () => projectShare(assertionHumans(), name) },
+    { id: "assertion_auto", nom: "Self-play", val: (n) => projectShare(assertionPlays(n), name), detail: (n) => projectDetail(assertionPlays(n), name), defaut: true, sens: "humain", humain: () => projectShare(assertionHumans(), name) },
+  ] };
+const assertionPlay = { id: "assertion_jeu", titre: "Rhinos (Assertion): projects taken per player, and the share then supported", fmt: pct1, pourcent: true, stats: [
+  { id: "assertion_sprt_joueur", nom: "SPRT: projects taken per player", val: (n) => assertionSprt(n)?.par_joueur ?? null, detail: (n) => assertionWhen(assertionSprt(n)), defaut: true, sens: "humain", humain: () => assertionHumans()?.par_joueur ?? null },
+  { id: "assertion_sprt_soutenu", nom: "SPRT: then supported", val: (n) => assertionSprt(n)?.soutenu ?? null, detail: (n) => assertionWhen(assertionSprt(n)), defaut: true, sens: "humain", humain: () => assertionHumans()?.soutenu ?? null },
+  { id: "assertion_auto_joueur", nom: "Self-play: projects taken per player", val: (n) => assertionPlays(n)?.par_joueur ?? null, detail: (n) => assertionWhen(assertionPlays(n)), sens: "humain", humain: () => assertionHumans()?.par_joueur ?? null },
+  { id: "assertion_auto_soutenu", nom: "Self-play: then supported", val: (n) => assertionPlays(n)?.soutenu ?? null, detail: (n) => assertionWhen(assertionPlays(n)), sens: "humain", humain: () => assertionHumans()?.soutenu ?? null },
+] };
+// The opening hand (bilan.rs, main_depart): kept among the 4 of the 8 dealt, by kind of card, and how many projects.
+const KINDS = [["projets", "Conservation projects"], ["relachers", "Release projects"], ["animaux", "Animals"], ["sponsors", "Sponsors"]];
+const keptWhenDealt = (k) => (b) => b.main_depart?.par_sorte?.[k]?.garde_quand_donne ?? null;
+const keepChart = (id, titre, side) => ({ id, titre, fmt: pct1, pourcent: true,
+  stats: KINDS.map(([k, nom]) => ({ id: `${id}_${k}`, nom, val: side(keptWhenDealt(k)), defaut: true, sens: "humain", humain: humanOf(keptWhenDealt(k)) })) });
+const PROJECTS_KEPT = [["0", "none"], ["1", "1"], ["2", "2"], ["3+", "3 or more"]];
+// The final scoring cards (bilan.rs, score_final): kept when held at a discard, one card at a time.
+const finalNames = () => {
+  const names = new Set();
+  for (const r of RAPPORTS) for (const b of [r.jeu_sprt_nouveau?.bilan, r.bilan]) Object.keys(b?.score_final || {}).forEach((n) => names.add(n));
+  return [...names].sort((a, b) => a.localeCompare(b));
+};
+const finalKept = (name) => (b) => b.score_final?.[name]?.gardee_quand_tenue ?? null;
+// The Marine Worlds draft (bilan.rs, draft): one action card at a time, the share of the games where it is dealt
+// that take it at the 1st pick, and where it is one of the 2 used; the humans: our replays (HUMAINS.jeu.draft).
+const DRAFT_NAMES = { animals: ["Ignore", "Hunter", "Appeal", "Mark"], association: ["Duplicate", "Hire", "X-token", "Determination"],
+  build: ["Pavilion", "Kiosk", "+1", "Terrain"], cards: ["Keep", "Digging", "Snap", "Clever"], sponsors: ["Trade", "Money", "Sunbathing", "Marketing"] };
+// One group at a time, its 4 cards together (the user, 2026-12-18: « que l'on puisse sélectionner les groupes cards,
+// sponsor, association, build, animals, au lieu de une par une »): two charts, the 1st pick and the 2 cards used,
+// the group chosen in either list (`cle`: one choice for both). SPRT checked; the self-play beside it.
+const DRAFT_GROUPS = Object.keys(DRAFT_NAMES).map((a) => [a, `${a[0].toUpperCase()}${a.slice(1)}`]);
+const draftChart = (id, apres, f) => ({ id, titre: "", apres, fmt: pct1, pourcent: true, cotes: true,
+  choix: { options: () => DRAFT_GROUPS, cle: "draft_groupe" },
+  make: (group) => [
+    ...DRAFT_NAMES[group].map((name, i) => ({ id: `${id}_sprt_${i + 1}`, nom: `SPRT: ${i + 1} · ${name}`, val: sprtBilan(drafted(`${group}_${i + 1}`, f)), defaut: true, sens: "humain", humain: humanDraft(`${group}_${i + 1}`, f) })),
+    ...DRAFT_NAMES[group].map((name, i) => ({ id: `${id}_auto_${i + 1}`, nom: `Self-play: ${i + 1} · ${name}`, val: playsBilan(drafted(`${group}_${i + 1}`, f)), sens: "humain", humain: humanDraft(`${group}_${i + 1}`, f) })),
+  ] });
+const drafted = (key, f) => (b) => { const v = b.draft?.[key]; return v?.donnee ? v[f] / v.donnee : null; };
+const humanDraft = (key, f) => () => { const v = HUMAINS?.jeu?.draft?.[key]; return v?.donnee ? v[f] / v.donnee : null; };
+const CARD_CHARTS = [
+  cardChart,
+  appealChart,
+  assertionChart,
+  assertionPlay,
+  ...pairOf("main", "Opening hand: kept when dealt (4 kept of the 8 dealt)",
+    keepChart("main_sprt", "Opening hand: kept when dealt (4 kept of the 8 dealt), SPRT", sprtBilan),
+    keepChart("main_auto", "Opening hand: kept when dealt, self-play", playsBilan)),
+  { id: "main_projets", titre: "Opening hand: share of players keeping no, 1, 2, 3 or more conservation projects", fmt: pct1, pourcent: true, stats: [
+    ...PROJECTS_KEPT.map(([k, w]) => ({ id: `main_p_sprt_${k}`, nom: `SPRT: ${w}`, val: sprtBilan((b) => b.main_depart?.projets_gardes?.[k] ?? null), defaut: true, sens: "humain", humain: humanOf((b) => b.main_depart?.projets_gardes?.[k]) })),
+    ...PROJECTS_KEPT.map(([k, w]) => ({ id: `main_p_auto_${k}`, nom: `Self-play: ${w}`, val: playsBilan((b) => b.main_depart?.projets_gardes?.[k] ?? null), sens: "humain", humain: humanOf((b) => b.main_depart?.projets_gardes?.[k]) })),
+  ] },
+  { id: "score_final", titre: "Final scoring card: kept when held at a discard (at 10 conservation points, Adapt, Resistance)", fmt: pct1, pourcent: true, cotes: true,
+    choix: { options: () => finalNames().map((n) => [n, n]) },
+    make: (name) => [
+      { id: "sf_sprt", nom: "SPRT", val: sprtBilan(finalKept(name)), detail: (n) => { const v = sprtOf(n)?.score_final?.[name]; return v ? `kept ${v.gardee} of ${v.tenue}` : ""; }, defaut: true, sens: "humain", humain: humanOf(finalKept(name)) },
+      { id: "sf_auto", nom: "Self-play", val: playsBilan(finalKept(name)), defaut: true, sens: "humain", humain: humanOf(finalKept(name)) },
+    ] },
+  draftChart("draft_premier", ": Marine Worlds draft, taken at the 1st pick, of the games where the card is dealt", "premier"),
+  draftChart("draft_garde", ": Marine Worlds draft, one of the 2 cards used, of the games where the card is dealt", "gardee"),
+];
+
+// Live (step 9, 2026-12-18): the series as it runs, as the top of the page (generations.html): the state, the
+// steps' pills with their times, the champion, the bot's settings (each with its description), the journal; the
+// buttons on this computer only, never in the public copy. The code below is the page's own, taken as it is:
+// its French texts stay beside the English ones, `L` picks the English.
+const EN = true;
+const L = (fr, en) => en;
+const ETAPES = ["jouer", "bilan", "tableaux", "entrainer", "comparer", "sprt", "tourfinal", "choisir", "controle", "plein_regime", "rapport"];
+const NOMS = EN
+  ? { jouer: "play", bilan: "summary", tableaux: "tables", entrainer: "train", comparer: "compare",
+      sprt: "SPRT", tourfinal: "final turn", tour100: "turn of 100", choisir: "choose", controle: "control",
+      plein_regime: "full power", rapport: "report", construire: "build" }
+  : { jouer: "jouer", bilan: "bilan", tableaux: "tableaux", entrainer: "entraîner", comparer: "comparer",
+      sprt: "SPRT", tourfinal: "tour final", tour100: "tour des 100", choisir: "choisir", controle: "contrôle",
+      plein_regime: "plein régime", rapport: "rapport", construire: "construire" };
+
+// The French words of the data, in English for the public copy: the state, the arena's lines,
+// the journal, the names of the bonuses. A line not known stays as it is.
+const STATUS_EN = { "en cours": "running", "interrompu": "interrupted", "arrêté": "stopped", "erreur": "error",
+  "prêt": "ready", "fini": "finished", "relance": "restarting in the new version" };
+const statusName = (v) => (EN ? STATUS_EN[v] || v : v);
+// A 95 % margin as the arena writes it: « -24 à +49 » → « -24 to +49 ».
+const range = (m) => (EN && m != null ? String(m).replace(" à ", " to ") : m);
+const STEPS_EN = { "les parties de l'auto-jeu": "self-play games", "le bilan des parties": "games summary",
+  "les tableaux": "tables", "l'entraînement du réseau": "network training",
+  "la comparaison des prédictions": "prediction comparison", "le SPRT": "SPRT", "le tour final": "final turn",
+  "le choix du champion": "champion choice", "le match de contrôle": "control match", "le banc à plein régime": "full-power bench", "le rapport": "report",
+  "la préparation": "preparation", "l'auto-jeu": "self-play" };
+const stepEn = (s) => STEPS_EN[s] || s;
+// The arena's progress line (« 318 parties · B 51,7 % · Elo de B +12 (95 % : -24 à +49) ») and its resume line.
+function arenaLine(s) {
+  if (!EN || !s) return s;
+  return s.replace(/(\d),(\d)/g, "$1.$2").replace(/ %/g, "%").replace(/ parties\b/g, " games").replace("Elo de B", "B's Elo")
+    .replace(/ : /g, ": ").replace(/ à /g, " to ")
+    .replace(/^Reprise: (.+) paires déjà dans le dossier, pas rejouées ni comptées ici$/, "Resumed: $1 pairs already in folder, not replayed or counted here");
+}
+const JOURNAL_EN = [
+  [/^génération (\d+) · maintenant : (.+?)(?: · fini : (.+) en (.+))?$/,
+    (m, n, now, done, took) => `generation ${n} · now: ${stepEn(now)}` + (done ? ` · done: ${stepEn(done)} in ${took}` : "")],
+  [/^génération (\d+), champion : (.+)$/, (m, n, c) => `generation ${n}, champion: ${c}`],
+  [/^génération (\d+) : SPRT (\S+) % pour le nouveau ; champion : (.+)$/,
+    (m, n, s, c) => `generation ${n}: SPRT ${s}% for new one; champion: ${c}`],
+  [/^génération (\d+) : match de contrôle, le champion n° (\d+) contre le n° (\d+) \(génération (\d+)\) : Elo (\S+) \((.+)\)$/,
+    (m, n, a, b, g, e, r) => `generation ${n}: control match, champion no. ${a} against no. ${b} (generation ${g}): Elo ${e} (${range(r)})`],
+  // The full-power bench (2026-12-17, step_plein_regime).
+  [/^génération (\d+) : banc à plein régime \((\d+) ms par décision, (\d+) parties\), le champion n° (\d+) contre le n° (\d+) \(génération (\d+)\) : (\S+) tours par joueur, (\S+) au match de contrôle ; (\S+) itérations par décision( \(médiane\))?$/,
+    (m, n, ms, k, a, b, g, t, c, it, med) => `generation ${n}: full-power bench (${ms} ms a decision, ${k} games), champion no. ${a} against no. ${b} (generation ${g}): ${t.replace(",", ".")} turns per player, ${c.replace(",", ".")} in the control match; ${it} iterations a decision${med ? " (median)" : ""}`],
+  [/^génération (\d+) : (?:(.+?) : )?(\d+) graines? mises? de côté \(leur paire plante, une autre a joué à sa place\) : (.+) ; la liste : (.+)$/,
+    (m, n, w, k, s, f) => `generation ${n}: ${w ? stepEn(w) + ": " : ""}${k} seed${k > 1 ? "s" : ""} set aside (pair crashes, another played instead): ${s}; list: ${f}`],
+  [/^génération (\d+) : les paquets (.+) refaits \(absents, ou faits avec d'autres colonnes\)$/,
+    (m, n, w) => `generation ${n}: packets ${w} made again (missing, or made with other columns)`],
+  [/^lancé : (\d+) génération\(s\)$/, (m, k) => `started: ${k} generation(s)`],
+  // The newest version of master, taken between two generations (2026-12-17, `Driver.upgrade`).
+  [/^relancé dans la nouvelle version : (\d+) génération\(s\)$/, (m, k) => `restarted in the new version: ${k} generation(s)`],
+  [/^avant la génération (\d+) : le moteur construit \(commit (\S+)\)$/, (m, n, c) => `before generation ${n}: engine built (commit ${c})`],
+  [/^avant la génération (\d+) : pas de mise à jour, (.+) : la série garde ses programmes \(commit (\S+)\)$/,
+    (m, n, w, c) => `before generation ${n}: no update, ${whyEn(w)}: the series keeps its programs (commit ${c})`],
+  [/^avant la génération (\d+) : la construction a échoué \((.+)\) : la série garde ses programmes \(commit (\S+)\)$/,
+    (m, n, e, c) => `before generation ${n}: build failed (${e.replace(/^(.+?) a échoué \(code (.+?)\), voir (.+)$/, "$1 failed (code $2), see $3")}): the series keeps its programs (commit ${c})`],
+  [/^avant la génération (\d+) : le programme des générations a changé : il sera lu au prochain lancement de la fenêtre$/,
+    (m, n) => `before generation ${n}: the generations program changed: read when the window is next opened`],
+  [/^avant la génération (\d+) : le programme des générations ne se lit pas \((.+)\) : il n'est pas relancé$/,
+    (m, n, e) => `before generation ${n}: the generations program does not compile (${e}): not restarted`],
+  [/^avant la génération (\d+) : nouvelle version du programme des générations \(commit (\S+)\) : il se relance$/,
+    (m, n, c) => `before generation ${n}: new version of the generations program (commit ${c}): it restarts`],
+  [/^avant la génération (\d+) : les programmes sont à jour \(commit (\S+)\)$/, (m, n, c) => `before generation ${n}: programs up to date (commit ${c})`],
+  [/^avant la génération (\d+) : nouvelle version (\S+) → (\S+), (.+)$/,
+    (m, n, a, b, w) => `before generation ${n}: new version ${a} → ${b}, ${w === "le moteur reconstruit" ? "engine rebuilt" : w === "le moteur n'a pas changé" ? "engine unchanged" : w}`],
+  [/^fini$/, () => "finished"],
+  [/^arrêté pendant (.+)$/, (m, w) => `stopped during ${stepEn(w)}`],
+  [/^erreur : (.+?) a échoué \(code (.+?)\), voir (.+)$/, (m, x, c, f) => `error: ${x} failed (code ${c}), see ${f}`],
+  [/^erreur : (.+)$/, (m, e) => `error: ${e}`],
+  [/^interrompu \(le programme s'est arrêté pendant une étape\)$/, () => "interrupted (program stopped during a step)"],
+  [/^génération (\d+) : le bilan du SPRT n'est pas fait \((.+)\) : la page garde celui de l'auto-jeu$/,
+    (m, n, e) => `generation ${n}: SPRT summary not made (${e}): the page keeps the self-play's`],
+  [/^copie publique : le bilan du SPRT de la génération (\d+) a échoué \((.+?) trop ancien, ou code (.+)\)$/,
+    (m, n, x, c) => `public copy: SPRT summary of generation ${n} failed (${x} too old, or code ${c})`],
+  [/^copie publique : le bilan de la génération (\d+) pour le draft a échoué \((.+?) trop ancien, ou code (.+)\)$/,
+    (m, n, x, c) => `public copy: draft summary of generation ${n} failed (${x} too old, or code ${c})`],
+  [/^copie publique : de nouveau à jour$/, () => "public copy: up to date again"],
+  [/^copie publique : (.+)$/, (m, e) => `public copy: ${e}`],
+];
+// Why the series kept its programs (`Driver.source_problem`).
+function whyEn(w) {
+  return w.replace(/^le dépôt est sur la branche (.+), pas sur master$/, "the repository is on branch $1, not on master")
+    .replace(/^des changements pas commités \((.+?)(?: et (\d+) autres)?\)$/, (m, f, k) => `uncommitted changes (${f}${k ? ` and ${k} more` : ""})`)
+    .replace(/^git ne répond pas$/, "git does not answer");
+}
+function journalLine(line) {
+  if (!EN) return line;
+  const m = /^(\S+ \S+) : (.*)$/.exec(line);
+  if (!m) return line;
+  for (const [re, f] of JOURNAL_EN) { const x = re.exec(m[2]); if (x) return `${m[1]}: ${f(...x)}`; }
+  return line;
+}
+
+// A match's score from B's side, as the user writes it (2026-12-13 : « 202-197-1 (50.x%) ») : victoires-défaites-nuls.
+function scoreText(res) {
+  const games = res.victoires + res.defaites + res.nuls;
+  const score = res.score_b != null ? Number(res.score_b) : 100 * (res.victoires + res.nuls / 2) / games;
+  return `<span style="white-space: nowrap" title="${L("victoires-défaites-nuls", "wins-losses-draws")}${res.elo ? `${L(" ;", ";")} Elo ${res.elo} (${range(res.marge)})` : ""}">${res.victoires}-${res.defaites}-${res.nuls} (${score.toFixed(1)}${PCT})</span>`;
+}
+
+// The program's answers to the buttons (tools/generations.py, `Driver.start`, `resume`, `stop`).
+const ANSWER_EN = { "déjà en cours": "already running", "lancé": "launched", "repris": "resumed", "arrêt demandé": "stop asked" };
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const answer = (await r.json()).reponse || "";
+  $("reponse").textContent = EN ? ANSWER_EN[answer] || answer : answer;
+  refresh();
+}
+
+// The settings of the bot and of the self-play, each with its description (the user, 2026-12-16: « fais en
+// sorte que l'on peut hover par dessus les paramètres sur le site web pour avoir leur description »): on
+// hover (`title`), and under the lines on a tap or a click, for the phone. From the code's own comments
+// (crates/arknova-ai/src/mcts.rs `Settings`, priors.rs, eval.rs; tools/generations.py, `DEFAULTS`).
+const PARAM_HELP = {
+  mcts: ["La recherche Monte-Carlo (MCTS) : elle essaie les coups dans un arbre, en tirant des parties plausibles de ce que le joueur sait, et joue le plus visité.",
+    "Monte Carlo tree search: tries moves in a tree, drawing plausible games from what the player knows, and plays the most visited."],
+  iterations: ["Itérations par décision : combien de fois la recherche descend dans son arbre avant de choisir.",
+    "Iterations per decision: how many times the search goes down its tree before choosing."],
+  leger: ["Simulations légères : après l'arbre, la suite imaginée (jusqu'au début du prochain tour du joueur) ne regarde qu'une partie des options. Moins fine, plus rapide, donc plus d'itérations.",
+    "Light simulations: past the tree, the imagined play (up to the player's next turn) looks at only some of the options. Coarser but faster, so more iterations."],
+  temp: ["Température des simulations, en points. 0 : dans la suite imaginée après l'arbre, la formule écrite à la main joue toujours son meilleur coup. Ne change pas le coup joué par le bot, que la racine de la recherche choisit.",
+    "Temperature of the simulations, in points. 0: in the imagined play past the tree, the hand-written formula always plays its best move. Does not change the move the bot plays, chosen at the search's root."],
+  relatif: ["Chaque option est jugée par ce qu'elle gagne sur la position de départ, dans la même partie tirée (la même main adverse imaginée) : le hasard du tirage touche toutes les options pareil et s'annule.",
+    "Each option is judged by what it gains over the starting position in the same drawn game (the same imagined opponent hand): the luck of the draw hits every option alike and cancels out."],
+  garder: ["Garde l'arbre sous l'option choisie pour la décision suivante du même tour (l'action, puis la carte, puis l'enclos…) au lieu de repartir de zéro.",
+    "Keeps the tree under the chosen option for the next decision of the same turn (the action, then the card, then the enclosure…) instead of starting from scratch."],
+  oubli: ["Jette l'arbre gardé quand le jeu a tiré au hasard entre-temps (une carte piochée, la vitrine remplie) : il avait poussé avec d'autres tirages.",
+    "Drops the kept tree when the game drew at random in between (a card drawn, the display refilled): it grew with other draws."],
+  points: ["Poids de l'écart de points dans la valeur que la recherche compare : chance de gagner + points × écart. À 0,02, 10 points d'écart valent autant que 20 points de chance de gagner. Le moteur met 0,001 par défaut, pour départager seulement.",
+    "Weight of the point gap in the value the search compares: chance to win + points × gap. At 0.02, a 10-point gap is worth as much as 20 points of chance to win. The engine's default is 0.001, only to break ties."],
+  victoire: ["Poids de la chance de gagner dans cette valeur (1 par défaut ; 0 : l'écart de points seul).",
+    "Weight of the chance to win in that value (1 by default; 0: the point gap alone)."],
+  x_token: ["Ce que vaut un jeton X dans la formule écrite à la main (celle qui joue les simulations) ; 0 : rien.",
+    "What an X token is worth in the hand-written formula (the one that plays the simulations); 0: nothing."],
+  h5: ["Tes règles H5 écrites à la main : Cartes est une action faible, malus des actions faibles et de l'action X. 0 : coupées, la politique apprise décide quoi regarder d'abord.",
+    "The hand-written H5 rules: Cards is a weak action, a malus for weak actions and the X action. 0: off, the learned policy decides what to look at first."],
+  forces: ["Partie de H5 : un malus pour les actions de force 1 à 4 et pour l'action X.", "Part of H5: a malus for actions at strength 1 to 4 and for the X action."],
+  actionx: ["Partie de H5 : le malus de l'action X, en points.", "Part of H5: the X action's malus, in points."],
+  tours: ["Tours du joueur joués dans la simulation après le tour en cours (1 : la fin de ce tour, le tour de l'autre, puis le début du suivant).",
+    "Player's turns played in the simulation after the current one (1: the end of this turn, the other's turn, then the start of the next)."],
+  explo: ["Constante d'exploration de PUCT : plus haut, la recherche visite davantage les options moins prometteuses.", "PUCT's exploration constant: higher, the search visits less promising options more."],
+  reseau: ["Le réseau de valeur : il juge les positions à la place de la formule.", "The value network: judges positions instead of the formula."],
+  politique: ["La politique apprise : elle dit quelles options regarder d'abord dans l'arbre.", "The learned policy: tells which options to look at first in the tree."],
+  hors_favorite: ["Auto-jeu : la part des coups joués hors de la favorite, par tranche de 10 tours du joueur (1–10 / 11–20 / 21–30 / 31 et après). Le coup est alors tiré parmi les autres options visitées, selon leurs visites.",
+    "Self-play: share of moves played off the favourite, by band of 10 of the player's turns (1–10 / 11–20 / 21–30 / 31+). The move is then drawn among the other visited options, by their visits."],
+  tirage: ["Auto-jeu : pendant les N premiers tours du joueur, le coup joué est tiré au sort selon les visites.", "Self-play: during the player's first N turns, the move played is drawn by lot by the visits."],
+  tirage_rapide: ["Auto-jeu : les petites recherches tirent aussi leur coup au sort pendant ces tours.", "Self-play: small searches draw their move by lot too during those turns."],
+  bruit: ["Auto-jeu : du bruit à la racine. Les priorités deviennent (1 − E) × celles de la politique + E × un tirage au hasard, pour essayer d'autres options.",
+    "Self-play: noise at the root. The priors become (1 − E) × the policy's + E × a random draw, to try other options."],
+  bruit_points: ["Auto-jeu : le bruit baisse en ligne droite avec les points du joueur, jusqu'à ce nombre de points.", "Self-play: the noise falls in a straight line with the player's points, down to this many points."],
+  bruit_min: ["Auto-jeu : le bruit ne descend pas sous ce plancher, jusqu'à la fin de la partie.", "Self-play: the noise never falls below this floor, to the end of the game."],
+  rapide: ["Auto-jeu : les petites recherches, de ce nombre d'itérations, sans bruit ni tirage. La politique n'apprend pas d'elles.", "Self-play: small searches of this many iterations, without noise or draw. The policy does not learn from them."],
+  grande: ["Auto-jeu : la part des décisions faites par une grande recherche (les itérations du bot, avec bruit et tirage) ; les autres sont petites.",
+    "Self-play: share of decisions made by a large search (the bot's iterations, with noise and draw); the others are small."],
+  temp_racine: ["Auto-jeu : la politique aplatie à la racine des grandes recherches. La favorite pèse moins, les options oubliées plus.", "Self-play: the policy flattened at the root of the large searches. The favourite weighs less, forgotten options more."],
+  pioche: ["Roue de la pioche : à l'action Cartes, piocher pèse plus face à la vitrine.", "Deck wheel: at the Cards action, the deck weighs more against the display."],
+  amelio: ["Petite roue (auto-jeu) : au choix d'une carte action à améliorer, les cartes que les humains améliorent à ce rang pèsent plus. Le SPRT joue sans.",
+    "Training wheel (self-play): when choosing an action card to upgrade, cards humans upgrade at that rank weigh more. The SPRT plays without it."],
+  colonne: ["Petite roue (auto-jeu) : à la colonne de gauche, les bonus que le champion prend moins souvent que les humains du plan sont poussés, les autres freinés. Le SPRT joue sans.",
+    "Training wheel (self-play): in the left column, bonuses the champion takes less often than the map's humans are pushed, the others held back. The SPRT plays without it."],
+  colonne_bot: ["Les parts de joueurs du champion qui prennent chaque case de la colonne (case 1 en haut), à son dernier SPRT ; mises à jour à chaque génération.",
+    "The champion's share of players taking each space of the column (space 1 on top), in its last SPRT; updated each generation."],
+  draft: ["Petite roue (auto-jeu) : au draft des cartes action (Marine Worlds), les cartes que les humains finissent par utiliser le plus pèsent plus, à chaque choix. Le SPRT joue sans.",
+    "Training wheel (self-play): at the action-card draft (Marine Worlds), the cards humans most often end up using weigh more, at each choice. The SPRT plays without it."],
+  travailleur: ["Petite roue (auto-jeu) : à la 2e case de la piste de conservation, engager un travailleur pèse plus. Le SPRT joue sans.",
+    "Training wheel (self-play): at the conservation track's 2nd space, hiring a worker weighs more. The SPRT plays without it."],
+  universites: ["Petite roue (auto-jeu) : les universités, la 1re et les suivantes, poussées vers les parts des humains (les six animales comptent comme une). Le SPRT joue sans.",
+    "Training wheel (self-play): universities, the first and the later ones, pushed toward the humans' shares (the six animal ones count as one). The SPRT plays without it."],
+  universites_bot: ["Les parts du champion pour chaque université, en 1re puis plus tard, à son dernier SPRT ; mises à jour à chaque génération.",
+    "The champion's shares for each university, first then later, in its last SPRT; updated each generation."],
+  tuiles: ["Petite roue (auto-jeu) : les tuiles bonus que le champion prend moins souvent que les humains quand elles sont offertes sont poussées. Le SPRT joue sans.",
+    "Training wheel (self-play): bonus tiles the champion takes less often than humans when offered are pushed. The SPRT plays without it."],
+  relacher: ["Petite roue (auto-jeu) : au choix du projet à soutenir, les projets « Release into the wild » pèsent plus. Une poussée fixe, pas un rattrapage. Le SPRT joue sans.",
+    "Training wheel (self-play): when choosing a project to support, « Release into the wild » projects weigh more. A fixed push, not a catch-up. The SPRT plays without it."],
+  tuiles_bot: ["Les taux du champion pour chaque tuile bonus quand elle est offerte, à son dernier SPRT ; mis à jour à chaque génération.",
+    "The champion's rate for each bonus tile when offered, in its last SPRT; updated each generation."],
+  forcees: ["Visites forcées (auto-jeu) : à la racine des choix visés, chaque option reçoit au moins cette part des visites, et à un choix de cartes à garder, chaque carte est gardée et jetée dans au moins cette part. La politique apprend ces visites. Le SPRT joue sans.",
+    "Forced visits (self-play): at the root of the choices aimed at, each option gets at least this share of the visits, and at a choice of cards to keep, each card is kept and dropped in at least this share. The policy learns these visits. The SPRT plays without them."],
+  forcees_ou: ["Où comptent les visites forcées : garder (main de départ, limite de main, Perception, Scavenging), defausse, projets (le projet à soutenir), vitrine (l'action Cartes), association (la tâche). Toutes par défaut.",
+    "Where the forced visits count: garder (opening hand, hand limit, Perception, Scavenging), defausse (discards), projets (the project to support), vitrine (the Cards action), association (the task). All by default."],
+  main_depart: ["Petite roue (auto-jeu) : à la main de départ (4 cartes de 8), les mains qui gardent les sortes de cartes que le champion garde moins souvent que les humains (les projets, les relâchers) sont poussées. Un rattrapage, qui s'efface quand le champion rejoint les humains. Le SPRT joue sans.",
+    "Training wheel (self-play): at the opening hand (4 cards of 8), hands keeping the kinds of card the champion keeps less often than humans (projects, releases) are pushed. A catch-up that fades as the champion reaches the humans. The SPRT plays without it."],
+  force: ["Petite roue (auto-jeu) : au choix de l'action en début de tour, chaque action est poussée vers la force où les humains la jouent (1, 2, 3, 4, 5 et plus), selon le retard du champion sur eux. Un rattrapage par action, qui s'efface quand le champion rejoint les humains. Rien une fois la fin déclenchée. Le SPRT joue sans.",
+    "Training wheel (self-play): when choosing the action that starts a turn, each action is pushed toward the strength at which humans play it (1, 2, 3, 4, 5 and more), by how far the champion lags them. A catch-up per action that fades as the champion reaches the humans. Nothing once the end is triggered. The SPRT plays without it."],
+  force1: ["Petite roue (auto-jeu) : au choix de l'action en début de tour, un frein sur les actions à force 1, selon combien le champion les joue plus que les humains. Les autres options ne reçoivent rien. Le SPRT joue sans.",
+    "Training wheel (self-play): when choosing the action that starts a turn, a brake on actions at strength 1, by how much more the champion plays them than humans. Other options get nothing. The SPRT plays without it."],
+  force_bot: ["Les parts du champion de jouer chaque action (animals, build, cards, association, sponsors) à force 1, 2, 3, 4, 5 et plus, à son dernier SPRT ; mises à jour à chaque génération.",
+    "The champion's shares of playing each action (animals, build, cards, association, sponsors) at strength 1, 2, 3, 4, 5 and more, in its last SPRT; updated each generation."],
+  main_depart_bot: ["Les taux du champion de garder chaque sorte de carte à la main de départ (animaux, sponsors, autres projets, relâchers), à son dernier SPRT ; mis à jour à chaque génération.",
+    "The champion's rate of keeping each kind of card in the opening hand (animals, sponsors, other projects, releases), in its last SPRT; updated each generation."],
+};
+const attr = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+// The description of the setting `key`, or the setting alone when it has none.
+const paramText = (key) => (PARAM_HELP[key] ? `<b>${key}</b>${L(" : ", ": ")}${L(...PARAM_HELP[key])}` : "");
+// A line of settings (`mcts:iterations=400,leger=1,…`, or `bruit=0.25,…`), each one hoverable.
+function paramsHtml(spec) {
+  const m = /^(\w+):(.*)$/.exec(spec);
+  const head = m ? `<span class="param" tabindex="0" data-param="${m[1]}" title="${attr(L(...(PARAM_HELP[m[1]] || ["", ""])))}">${m[1]}</span>:` : "";
+  const parts = (m ? m[2] : spec).split(",").map((p) => {
+    const key = p.split("=")[0];
+    const help = PARAM_HELP[key];
+    return help ? `<span class="param" tabindex="0" data-param="${key}" title="${attr(L(...help))}">${p}</span>` : p;
+  });
+  return head + parts.join(",");
+}
+// A tap or a click on a setting writes its description under the lines (a phone has no hover); again: hidden.
+let PARAM_SHOWN = null;
+document.addEventListener("click", (e) => {
+  const el = e.target.closest?.(".param");
+  if (!el) return;
+  PARAM_SHOWN = PARAM_SHOWN === el.dataset.param ? null : el.dataset.param;
+  const box = $("param-aide");
+  if (box) { box.innerHTML = PARAM_SHOWN ? paramText(PARAM_SHOWN) : ""; box.hidden = !PARAM_SHOWN; }
+});
+
+const eloText = (e) => `Elo ≈ ${e.elo >= 0 ? "+" : ""}${Math.round(e.elo)}` + (e.marge ? ` ± ${Math.round(e.marge)}` : L(" (le départ)", " (start)"));
+
+// The champion's table, under the step pills (the user, 2026-12-15: « mettre ces stats en dessous
+// des pastilles et non au dessus des pastilles, dans un tableau à part »): the champion, its
+// estimated Elo and its SPRT against the champion it replaced (2026-12-13 : « montrer le elo du
+// nouveau champion […] ainsi que son score contre l'ancien champion »). Its SPRT from its report,
+// or from its choice (/etat) before the report is written ; then its Elo adds it.
+function championTable(s, rs) {
+  const row = (label, value) => `<tr><td>${label}</td><td>${value}</td></tr>`;
+  if (!s.champion) return row("Champion", L("<b>point de départ pas encore choisi</b> (docs/ai/01-plan-ia/a4-plan-2a.md)", "<b>starting point not chosen yet</b>"));
+  const c = s.champion, ch = s.champion_choix;
+  const own = rs.filter((r) => r.nouveau_reseau === c.reseau && r.champion_suivant === c.reseau).pop();
+  // Its number : from its report, or the next one before its report is written.
+  const k = own ? champions(rs).get(own.generation) : ch?.sprt && rs.length ? champions(rs).size + 1 : null;
+  let html = row(k ? L(`Champion n° ${k}`, `Champion no. ${k}`) : "Champion",
+    `<code>${c.reseau}</code> (${L("génération", "gen.")} ${c.generation})`);
+  const sprt = own?.sprt?.victoires != null ? own.sprt : ch?.sprt;
+  const before = own ? own.joue_par : ch?.avant?.reseau;
+  const extra = !own && ch?.sprt && ch.avant ? [{ generation: c.generation, joue_par: ch.avant.reseau, nouveau_reseau: c.reseau, sprt: ch.sprt }] : [];
+  const e = rs.length ? eloEstimates(rs.concat(extra)).get(c.reseau) : null;
+  if (e) html += row("Elo", eloText(e).replace(/^Elo /, ""));
+  if (sprt?.victoires != null && before) {
+    const g = rs.filter((r) => r.nouveau_reseau === before).pop()?.generation ?? ch?.avant?.generation;
+    const who = before === rs[0]?.joue_par ? L("le champion de départ", "starting champion")
+      : g != null ? L(`l'ancien champion (gén. ${g})`, `previous champion (gen. ${g})`) : L("l'ancien champion", "previous champion");
+    html += row(L(`SPRT contre ${who}`, `SPRT vs ${who}`), scoreText(sprt));
+  }
+  return html;
+}
+
+// The time of each step, under its pill (the user, 2026-12-13 : « ajouter le temps
+// estimé de chaque étape (jouer, bilan etc) juste en dessous des pastilles »). A step
+// done in this generation : its real time. The others : the median of its last
+// LAST_RUNS runs in the reports ; the control match, of the generations that played
+// it. The step under way : what is left, by its games when it counts them, by its
+// time otherwise.
+const LAST_RUNS = 5;
+// A report is written before its step ends : that step's time from the state.
+function stepEstimates(s, rs) {
+  const out = {};
+  const took = (r, e) => r.durees?.[e] ?? s.durees?.[`${r.generation}:${e}`];
+  for (const e of ETAPES) {
+    const runs = rs.filter((r) => took(r, e) != null && (e !== "controle" || r.controle?.joue)
+      && (e !== "plein_regime" || r.plein_regime?.joue)).slice(-LAST_RUNS);
+    if (!runs.length) continue;
+    const v = runs.map((r) => took(r, e)).sort((a, b) => a - b), h = v.length >> 1;
+    out[e] = { s: v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2, gens: runs.map((r) => r.generation) };
+  }
+  return out;
+}
+// Whether this generation plays the control match (tools/generations.py,
+// step_controle) : true or false once the champion is chosen, null before it
+// when a new champion would be an every-th one.
+function controlPlayed(s, rs) {
+  const every = s.config?.controle_tous_les ?? 5;
+  const k = champions(rs.filter((r) => r.generation < s.generation)).size + 1;
+  if (!every || k % every || k <= every) return false;
+  if ((s.etapes_faites || []).includes("choisir")) return s.champion?.generation === s.generation;
+  return null;
+}
+
+const about = (s) => s < 60 ? "&lt; 1 min" : "≈ " + duree(s);
+
+function stepsHtml(s, rs) {
+  const est = stepEstimates(s, rs), a = s.avancement || {}, done = s.etapes_faites || [];
+  const ctrl = controlPlayed(s, rs);
+  let left = 0, leftIfCrowned = 0;
+  const cells = ETAPES.map((e) => {
+    const cls = done.includes(e) ? "faite" : (s.etape === e ? "courante" : "");
+    const real = s.durees?.[`${s.generation}:${e}`], x = est[e];
+    let lines = [], title = "";
+    if (cls === "faite" && real != null) {
+      lines = [shortTime(real)];
+      title = L(`fait en ${shortTime(real)}`, `done in ${shortTime(real)}`) + (x ? L(` (estimé : ${shortTime(x.s)})`, ` (estimated: ${shortTime(x.s)})`) : "");
+    } else if (e === "controle" && ctrl === false) {
+      lines = [L("pas de match", "no match")];
+      title = L("le match de contrôle n'a lieu que tous les ", "control match only every ") + (s.config?.controle_tous_les ?? 5) + " champions";
+    } else if (e === "plein_regime" && (ctrl === false || s.config?.plein_regime_parties === 0)) {
+      lines = [L("pas de banc", "no bench")];
+      title = s.config?.plein_regime_parties === 0 ? L("le banc à plein régime est coupé", "full-power bench turned off")
+        : L("le banc à plein régime suit le match de contrôle, tous les ", "full-power bench follows the control match, every ") + (s.config?.controle_tous_les ?? 5) + " champions";
+    } else if (x) {
+      let rest = x.s;
+      lines = [about(x.s)];
+      if (cls === "courante") {
+        const total = s.etape === "jouer" ? s.config.parties : s.etape === "controle" ? s.config.controle_parties
+          : s.etape === "plein_regime" ? (s.config.plein_regime_parties ?? 6) : s.config.sprt_parties;
+        rest = a.parties != null && total ? x.s * Math.max(0, total - a.parties) / total : Math.max(0, x.s - (a.depuis || 0));
+        lines.push(L(`reste ${about(rest)}`, `${about(rest)} left`));
+      }
+      if ((e === "controle" || e === "plein_regime") && ctrl == null) { lines.push(L("si couronné", "if crowned")); leftIfCrowned += rest; } else left += rest;
+      title = x.gens.length === 1 ? L(`médiane de la gén. ${x.gens[0]}`, `median of gen. ${x.gens[0]}`)
+        : L(`médiane de ses ${x.gens.length} dernières fois (gén. ${x.gens.join(", ")})`, `median of last ${x.gens.length} runs (gen. ${x.gens.join(", ")})`);
+    }
+    const small = lines.length ? `<small class="${cls === "faite" ? "reel" : ""}">${lines.join("<br>")}</small>` : "";
+    return `<div class="etape" title="${title}"><span class="${cls}">${NOMS[e]}</span>${small}</div>`;
+  });
+  let html = `<div class="etapes">${cells.join("")}</div>`;
+  const gens = est.jouer?.gens;
+  // The public copy without the note under the pills (the user, 2026-12-14: « enlève le texte en
+  // dessous des pastilles »: the grey paragraph, the times under each pill kept); this computer's page
+  // the same since 2026-12-15. The note stays written below, for EN false.
+  if (!gens || EN) return html;
+  let note = L(`Temps estimés : la médiane des ${gens.length} dernières générations (gén. ${gens[0]} à ${gens.at(-1)})`,
+    `Estimated times: the median of the last ${gens.length} generations (gen. ${gens[0]} to ${gens.at(-1)})`);
+  if (est.controle) {
+    const g = est.controle.gens;
+    note += g.length === 1 ? L(` ; le contrôle : la gén. ${g[0]}, la seule fois où il a été joué`, `; the control match: gen. ${g[0]}, the only time it was played`)
+      : L(` ; le contrôle : ses ${g.length} dernières fois`, `; the control match: its last ${g.length} runs`);
+  }
+  note += L(". En vert : le temps réel.", ". In green: the real time.");
+  if (s.en_marche) {
+    const end = readAt(s) + 1000 * left;
+    note += L(` Fin de la génération ${s.generation} vers ${clock(end)}`, ` Generation ${s.generation} ends around ${clock(end)}`)
+      + (leftIfCrowned ? L(` (${clock(end + 1000 * leftIfCrowned)} si le nouveau réseau est couronné : le contrôle)`,
+        ` (${clock(end + 1000 * leftIfCrowned)} if the new network is crowned: the control match)`) : "") + ".";
+    const more = s.a_faire - s.faites - 1;
+    const perGen = ETAPES.filter((e) => e !== "controle" && e !== "plein_regime").reduce((t, e) => t + (est[e]?.s || 0), 0);
+    if (more > 0) note += L(` Une génération ≈ ${duree(perGen)} sans contrôle ; les ${s.a_faire} demandées vers ${clock(end + 1000 * more * perGen)}`,
+      ` One generation ≈ ${duree(perGen)} without the control match; the ${s.a_faire} asked around ${clock(end + 1000 * more * perGen)}`)
+      + (est.controle && s.config?.controle_tous_les ? L(`, plus ≈ ${shortTime(est.controle.s)} par contrôle (tous les ${s.config.controle_tous_les} champions).`,
+        `, plus ≈ ${shortTime(est.controle.s)} per control match (every ${s.config.controle_tous_les} champions).`) : ".");
+  }
+  return html + `<div class="etapes-note doux">${note}</div>`;
+}
+
+// The series now (step 9, 2026-12-18), at the top of every tab since the user asked for it the same day (« En haut
+// de chaque onglet »): the buttons (this computer only), the state, the bot's and the self-play's settings, the
+// step and its pills, the champion's table. Drawn once, filled at each reading; its line folds it, kept in this
+// browser. The log stays in the Live tab.
+function drawDirect() {
+  $("direct-corps").innerHTML = (PUBLIC ? "" : `<div class="barre" id="commandes"><label>Generations to run end to end: <input id="k" type="number" min="1" max="50" value="1"></label>`
+    + `<button class="principal" id="lancer">Launch</button><button id="reprendre">Resume</button><button class="alerte" id="arreter">Stop all</button>`
+    + `<span id="reponse" class="doux"></span></div>`)
+    + `<div class="etat" id="etat">…</div><div class="defile"><table id="champion-table"></table></div>`;
+  $("direct").open = !SET.directFerme;
+  $("direct").addEventListener("toggle", () => { SET.directFerme = !$("direct").open; save(); });
+}
+// The state, made again at each reading (the page's `etat`).
+function fillDirect() {
+  const s = ETAT;
+  if (!s || !$("etat")) return;
+  const a = s.avancement || {};
+  $("direct-titre").innerHTML = `The series now: <b>${statusName(s.statut)}</b> · generation ${s.generation}`
+    + (s.etape ? ` · ${NOMS[s.etape] || s.etape}` : "");
+  let html = `<b>${statusName(s.statut)}</b> · generation ${s.generation} · ${s.faites} done of ${s.a_faire} asked`;
+  html += `<br>Map: <b>${s.config.plan}</b>`;
+  if (s.programmes) html += ` · programs of commit <code>${s.programmes}</code>`;
+  html += s.config.bot ? `<br>Bot: <code>${paramsHtml(s.config.bot)}</code>`
+    : "<br><b>The page runs with an old program: close the generations window and open it again before resuming.</b>";
+  if (s.config.exploration) html += `<br>Self-play adds: <code>${paramsHtml(s.config.exploration)}</code>`;
+  if (s.config.bot) html += `<div id="param-aide" class="doux"${PARAM_SHOWN ? "" : " hidden"}>${PARAM_SHOWN ? paramText(PARAM_SHOWN) : ""}</div>`;
+  if (s.etape) html += `<br>Step: <b>${NOMS[s.etape] || s.etape}</b> for ${duree(a.depuis)}`;
+  if (a.parties != null) {
+    const total = s.etape === "jouer" ? s.config.parties : s.etape === "controle" ? s.config.controle_parties
+      : s.etape === "plein_regime" ? (s.config.plein_regime_parties ?? 6) : s.config.sprt_parties;
+    html += ` · ${a.parties} games of ${total}`;
+  }
+  if (a.reprise) html += `<br><span class="doux">${arenaLine(a.reprise)}</span>`;
+  if (a.ligne) html += `<br><span class="doux">${arenaLine(a.ligne)}</span>`;
+  html += `<div id="etapes">${stepsHtml(s, RAPPORTS)}</div>`;
+  $("etat").innerHTML = html;
+  $("champion-table").innerHTML = championTable(s, RAPPORTS);
+  if (!PUBLIC) {
+    $("reprendre").disabled = s.en_marche || !["interrompu", "arrêté", "erreur", "relance"].includes(s.statut);
+    $("lancer").disabled = s.en_marche;
+  }
+}
+// The Live tab: the log, made again at each reading.
+const LIVE_BLOC = {
+  live: true,
+  draw() {
+    return `<h3>Log</h3><pre id="journal"></pre>`;
+  },
+  fill() {
+    if (ETAT && $("journal")) $("journal").textContent = (ETAT.journal || []).slice().reverse().map(journalLine).join("\n");
+  },
+};
+// The buttons (this computer only).
+$("direct").addEventListener("click", (e) => {
+  const b = e.target.closest?.("#lancer, #reprendre, #arreter");
+  if (!b || PUBLIC) return;
+  if (b.id === "lancer") post("/lancer", { k: Number($("k").value) });
+  else if (b.id === "reprendre") post("/reprendre");
+  else if (confirm("Stop everything now? The current step stops; it can be resumed.")) post("/arreter");
+});
+
+// The tabs, in the plan's order; `charts` once built (one step of the plan each).
+const TABS = [
+  { id: "turns", nom: "Turns", charts: TURN_CHARTS },
+  { id: "score", nom: "Score", charts: SCORE_CHARTS },
+  { id: "matches", nom: "Matches", charts: MATCH_CHARTS },
+  { id: "network", nom: "Network", charts: NETWORK_CHARTS },
+  { id: "actions", nom: "Actions", charts: ACTION_CHARTS },
+  { id: "exploration", nom: "Exploration", charts: EXPLORATION_CHARTS },
+  { id: "zoo", nom: "Zoo map", charts: ZOO_CHARTS, bloc: ZOO_BLOC, fin: ZOO_MAPS },
+  { id: "cards", nom: "Cards", charts: CARD_CHARTS, bloc: CARD_BLOC },
+  { id: "live", nom: "Log", charts: [], bloc: LIVE_BLOC },
+];
+TABS.forEach((t) => { if (t.charts) t.charts = t.charts.flatMap(sided); });
+const READY = TABS.filter((t) => t.charts);
+const CHARTS = READY.flatMap((t) => t.charts);
+const colour = (c) => c.stats.forEach((s, k) => { s.couleur ??= `var(--serie-${k + 1})`; });
+CHARTS.forEach((c) => { c.stats ??= []; colour(c); });
+// A chart whose curves come from the data (`make`: the left column's bonuses of the series' map), or from the item
+// chosen in its list (`choix`: one bonus tile at a time): made again before each drawing.
+function resolve(c) {
+  if (!c.make) return;
+  if (c.choix) {
+    const options = c.choix.options();
+    c.options = options;
+    const keep = (k) => k != null && options.some(([x]) => x === k);
+    const d = c.choix.defaut?.();
+    // `cle`: a choice shared by several charts (the draft's group).
+    const k = c.choix.cle ?? c.id;
+    c.choisi = keep(SET.choix[k]) ? SET.choix[k] : keep(d) ? d : options[0]?.[0];
+  }
+  c.stats = c.choisi != null || !c.choix ? c.make(c.choisi) : [];
+  colour(c);
+}
+
+// The user's choices, kept in this browser (apart from the page's): the tab, how far back, the networks
+// never crowned, the curves checked by chart (a chart never touched: its defaults), the charts whose
+// humans' line is hidden.
+const KEY = "arknova-stats";
+const BACK = [5, 10, 15, 20, 30];
+const SET = (() => {
+  const d = { onglet: null, recul: "toutes", tous: false, coches: {}, sansHumains: [], choix: {}, curseurs: {}, cotes: {} };
+  try { return { ...d, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) { return d; }
+})();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { /* private mode */ } };
+const checkedOf = (chart) => {
+  if (SET.coches[chart.id]) return SET.coches[chart.id];
+  // The self-play side of a chart that held both: the curves this browser had checked there, if any.
+  const was = chart.reprend ? (SET.coches[chart.reprend] || []).filter((x) => chart.stats.some((s) => s.id === x)) : [];
+  return was.length ? was : chart.stats.filter((s) => s.defaut).map((s) => s.id);
+};
+
+// The tab shown: the address's (« stats.html#turns », so a link opens it), else the one kept, else the first.
+const tabOf = (id) => READY.find((t) => t.id === id);
+let TAB = tabOf(location.hash.slice(1)) || tabOf(SET.onglet) || READY[0];
+$("onglets").innerHTML = TABS.map((t) => `<button type="button" role="tab" data-tab="${t.id}" aria-controls="page-${t.id}"`
+  + (t.charts ? "" : ` disabled title="Coming in a later step"`) + `>${t.nom}${t.charts ? "" : "<small>soon</small>"}</button>`).join("");
+$("pages").innerHTML = READY.map((t) => `<section class="page-onglet" id="page-${t.id}" role="tabpanel" hidden>`
+  + (t.bloc ? `<div class="bloc" data-tab="${t.id}"></div>` : "") + `<div class="graphes" data-tab="${t.id}"></div>`
+  + (t.charts.length ? `<details class="chiffres"><summary>Figures of checked curves</summary><div class="defile"><table id="chiffres-${t.id}"></table></div></details>` : "")
+  // A block at the very bottom (the zoo map: the experts' maps).
+  + (t.fin ? `<div class="fin" data-tab="${t.id}"></div>` : "")
+  + "</section>").join("");
+function showTab(t) {
+  TAB = t;
+  document.querySelectorAll("#onglets button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t.id)));
+  READY.forEach((x) => { $(`page-${x.id}`).hidden = x !== t; });
+  $("filtres").hidden = !t.charts.length;
+  $("bulle").style.display = "none";
+  render();
+  if (t.bloc?.live) t.bloc.fill();
+  t.fin?.draw();
+}
+$("onglets").addEventListener("click", (e) => {
+  const t = tabOf(e.target.closest("button")?.dataset.tab);
+  if (!t || t === TAB) return;
+  history.replaceState(null, "", `#${t.id}`);
+  SET.onglet = t.id; save();
+  showTab(t);
+});
+window.addEventListener("hashchange", () => { const t = tabOf(location.hash.slice(1)); if (t && t !== TAB) showTab(t); });
+
+$("recul").innerHTML = BACK.map((k) => `<option value="${k}">last ${k} generations</option>`).join("") + `<option value="toutes">all generations</option>`;
+$("recul").value = String(SET.recul);
+$("tous").checked = !!SET.tous;
+$("recul").onchange = (e) => { SET.recul = e.target.value; save(); render(); };
+$("tous").onchange = (e) => { SET.tous = e.target.checked; save(); render(); };
+// A curve, or a chart's humans' line, checked or not.
+$("pages").addEventListener("change", (e) => {
+  const d = e.target.dataset;
+  if (d.curseur) { save(); return; }
+  if (d.choix) {
+    // A list where a name is typed: only a name of the list is taken.
+    const c = CHARTS.find((x) => x.id === d.choix);
+    if (c?.choix?.recherche && !c.options.some(([k]) => k === e.target.value)) return;
+    SET.choix[c?.choix?.cle ?? d.choix] = e.target.value;
+  } else if (d.humains) {
+    SET.sansHumains = SET.sansHumains.filter((x) => x !== d.humains).concat(e.target.checked ? [] : [d.humains]);
+  } else if (d.stat) {
+    const chart = CHARTS.find((c) => c.id === d.chart);
+    const was = checkedOf(chart);
+    SET.coches[chart.id] = chart.stats.map((s) => s.id).filter((x) => (x === d.stat ? e.target.checked : was.includes(x)));
+  } else return;
+  save();
+  render();
+});
+
+// The slider of a tab's block (the zoo map): moved, or a step with its buttons; the maps alone are drawn again.
+function moveSlider(id, i) {
+  const n = ZOO_BLOC.list[Math.max(0, Math.min(ZOO_BLOC.list.length - 1, i))];
+  if (!n) return;
+  SET.curseurs[id] = n.generation;
+  ZOO_BLOC.fill();
+}
+$("pages").addEventListener("input", (e) => { const id = e.target.dataset?.curseur; if (id) moveSlider(id, Number(e.target.value)); });
+// A card's name in the Cards tab's lists: its image after a second over it.
+$("pages").addEventListener("mouseover", (e) => {
+  const card = e.target.closest?.("a[data-carte]");
+  if (!card || PUBLIC) return;
+  hideCardImage();
+  let at = [e.clientX, e.clientY];
+  const follow = (m) => { at = [m.clientX, m.clientY]; };
+  card.addEventListener("mousemove", follow);
+  card.addEventListener("mouseleave", () => { card.removeEventListener("mousemove", follow); hideCardImage(); }, { once: true });
+  cardTimer = setTimeout(() => showCardImage(card.dataset.carte, ...at), CARD_DELAY);
+});
+$("pages").addEventListener("click", (e) => {
+  hideCardImage();
+  // The switch of a pair of charts: a click on a side's name takes it, on the button the other one.
+  const sw = e.target.closest?.(".bascule[data-paire]");
+  if (sw) {
+    const cle = sw.dataset.paire, next = e.target.closest(".cote")?.dataset.cote || (sideOf(cle) === "auto" ? "sprt" : "auto");
+    if (next === sideOf(cle)) return;
+    SET.cotes[cle] = next;
+    save();
+    render();
+    document.querySelector(`.bascule[data-paire="${cle}"] button`)?.focus({ preventScroll: true });
+    return;
+  }
+  // A card's name in the Cards tab's lists: opened in the chart under them.
+  const card = e.target.closest?.("a[data-carte]");
+  if (card) {
+    e.preventDefault();
+    SET.choix.carte = card.dataset.carte;
+    save();
+    render();
+    document.querySelector('svg[data-chart="carte"], svg[data-chart="carte__auto"]')?.closest(".graphe")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    return;
+  }
+  const step = e.target.closest?.("button[data-pas]");
+  if (!step) return;
+  moveSlider("zoo", ZOO_BLOC.index() + Number(step.dataset.pas));
+  save();
+});
+
+// --- the charts ----------------------------------------------------------------------------------------
+
+// Round ticks around [lo, hi]: 1, 2, 2.5 or 5 times a power of ten.
+function niceTicks(lo, hi, count) {
+  const raw = (hi - lo) / count, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw);
+  const out = [];
+  for (let v = Math.floor(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+  if (out.at(-1) < hi) out.push(+(out.at(-1) + step).toFixed(10));
+  return { ticks: out, step };
+}
+
+// The best of a curve over all the networks (the period aside; the networks never crowned only when shown),
+// the old measures left out: its value as written, and every network that shows it.
+function bestOf(s, fmt, nets) {
+  if (!s.sens) return null;
+  const human = s.humain?.();
+  if (s.sens === "humain" && human == null) return null;
+  const pts = nets.map((n) => ({ n, v: s.val(n) })).filter((p) => p.v != null && Number.isFinite(p.v) && !s.ancien?.(p.n));
+  if (!pts.length) return null;
+  const score = s.sens === "min" ? (v) => v : s.sens === "max" ? (v) => -v : (v) => Math.abs(v - human);
+  const top = pts.reduce((a, b) => (score(b.v) < score(a.v) ? b : a));
+  const text = fmt(top.v);
+  return { v: top.v, text, nets: new Set(pts.filter((p) => fmt(p.v) === text).map((p) => p.n)) };
+}
+// A curve's 95 % margin at a network (`marge`, [low, high]), when both ends are finite.
+const marginOf = (s, n) => { const e = s.marge?.(n); return e && e.every((v) => typeof v === "number" && Number.isFinite(v)) ? e : null; };
+const bestWords = (s) => (s.sens === "min" ? "lowest" : s.sens === "max" ? "highest" : "closest to humans");
+
+// By chart id: what the tooltip reads.
+const CHART_DATA = {};
+
+// One chart: its checkboxes (the legend), then its curves when one is checked. `nets`: the networks of the
+// period; `all`: those the best is looked for in.
+function chartHtml(chart, nets, all, W) {
+  const checked = checkedOf(chart);
+  // The humans' line, one checkbox for the chart, when a curve has a human value.
+  const withHumans = chart.stats.some((s) => s.humain?.() != null);
+  const humansOn = withHumans && !SET.sansHumains.includes(chart.id);
+  const keys = chart.stats.map((s) => `<label><input type="checkbox" data-chart="${chart.id}" data-stat="${s.id}"${checked.includes(s.id) ? " checked" : ""}>`
+    + `<span class="trait" style="border-color: ${s.couleur}"></span><span class="nom">${s.nom}</span></label>`).join("")
+    + (withHumans ? `<label><input type="checkbox" data-humains="${chart.id}"${humansOn ? " checked" : ""}><span class="trait pointille" style="border-color: var(--doux)"></span>`
+      + `<span class="nom">Humans: our BGA games (dotted, its curve's colour)</span></label>` : "");
+  const list = !chart.choix ? ""
+    : chart.choix.recherche
+      ? ` <input type="search" list="liste-${chart.id}" data-choix="${chart.id}" value="${esc(chart.choisi ?? "")}" placeholder="Type a name" aria-label="Card">`
+        + `<datalist id="liste-${chart.id}">${chart.options.map(([k]) => `<option value="${esc(k)}">`).join("")}</datalist>`
+      : ` <select data-choix="${chart.id}"${chart.titre ? "" : ' class="sujet"'}>${chart.options.map(([k, w]) => `<option value="${esc(k)}"${k === chart.choisi ? " selected" : ""}>${esc(w)}</option>`).join("")}</select>`;
+  // A line under the title (`note`, of the item chosen): how many humans played a sponsor, and when.
+  const text = chart.note?.(chart.choisi);
+  const note = text ? `<div class="doux">${text}</div>` : "";
+  // A title may start with the item chosen (`titre` empty), then go on (`apres`).
+  // A chart of a pair: their common title, and the switch between the SPRT and the self-play.
+  const head = chart.paire ? `<h3 class="avec-bascule"><span class="titre">${chart.commun}${list}${chart.apres || ""}</span>${switchHtml(chart.paire)}</h3>`
+    : `<h3>${chart.titre}${list}${chart.apres || ""}</h3>`;
+  const html = `<div class="graphe">${head}${note}<div class="cles">${keys}</div>`;
+  const shown = chart.stats.filter((s) => checked.includes(s.id));
+  const lines = shown.map((s) => ({ s, best: bestOf(s, chart.fmt, all),
+    pts: nets.map((n) => ({ n, v: s.val(n), old: !!s.ancien?.(n), e: marginOf(s, n) })).filter((p) => p.v != null) }));
+  const values = lines.flatMap((l) => l.pts.flatMap((p) => [p.v, ...(p.e || [])]));
+  delete CHART_DATA[chart.id];
+  if (!shown.length) return html + "</div>";
+  if (!values.length) return html + `<div class="doux">No measure for these networks.</div></div>`;
+  // One line per human value, in the colour of the first checked curve that has it.
+  const humans = [];
+  if (humansOn) for (const s of shown) { const v = s.humain?.(); if (v != null && !humans.some((h) => h.v === v)) humans.push({ s, v }); }
+  values.push(...humans.map((h) => h.v));
+  const H = 240, m = { l: 48, r: 14, t: 10, b: 24 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  let lo = Math.min(...values), hi = Math.max(...values);
+  if (hi - lo < 1e-9) { const d = Math.abs(hi) * 0.05 || 1; lo -= d; hi += d; }
+  const { ticks, step } = niceTicks(lo, hi, 5);
+  lo = ticks[0]; hi = ticks.at(-1);
+  const g0 = nets[0].generation, g1 = nets.at(-1).generation;
+  const x = (g) => m.l + 8 + (g1 === g0 ? (pw - 16) / 2 : ((g - g0) / (g1 - g0)) * (pw - 16));
+  const y = (v) => m.t + ph - ((v - lo) / (hi - lo)) * ph;
+  // A tick with as many decimals as its step needs (37.5 stays 37.5; a share in %).
+  const k = chart.pourcent ? 100 : 1;
+  const decimals = [0, 1, 2, 3].find((dd) => Math.abs(step * k * 10 ** dd - Math.round(step * k * 10 ** dd)) < 1e-6) ?? 2;
+  const tick = (v) => (v * k).toFixed(decimals) + (chart.pourcent ? PCT : "");
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-chart="${chart.id}">`;
+  for (const v of ticks) {
+    svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" style="stroke: var(--ligne)" stroke-width="1"/>`
+      + `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${tick(v)}</text>`;
+  }
+  // The generations under the axis, as many as fit.
+  const every = [1, 2, 5, 10, 20].find((e) => (g1 - g0) / e <= pw / 34) || 50;
+  const label = (g, t) => `<text x="${x(g)}" y="${H - 6}" text-anchor="middle">${t}</text>`;
+  const start = nets[0].numero === 0;
+  if (start) svg += label(g0, "start");
+  for (let g = Math.max(0, Math.ceil(g0 / every) * every); g <= g1; g += every) {
+    if (!start || x(g) - x(g0) >= 30) svg += label(g, g);
+  }
+  svg += `<line class="viseur" x1="0" x2="0" y1="${m.t}" y2="${m.t + ph}" style="stroke: var(--doux); display: none" stroke-width="1"/>`;
+  for (const h of humans) {
+    svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(h.v)}" y2="${y(h.v)}" style="stroke: ${h.s.couleur}" stroke-width="2.5" stroke-dasharray="0 6" stroke-linecap="round"/>`;
+  }
+  // The 95 % margins (Matches, 2026-12-18): a thin bar with caps, in the curve's colour.
+  for (const { s, pts } of lines) {
+    for (const p of pts) {
+      if (!p.e) continue;
+      const cx = x(p.n.generation), [a, b] = p.e.map(y);
+      svg += `<path d="M${cx} ${a}V${b}M${cx - 3} ${a}h6M${cx - 3} ${b}h6" fill="none" stroke-width="1.5" opacity="0.45" style="stroke: ${s.couleur}"/>`;
+    }
+  }
+  // The segments: dashed when one of its ends is the old measure.
+  for (const { s, pts } of lines) {
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], old = a.old || b.old;
+      svg += `<line x1="${x(a.n.generation)}" y1="${y(a.v)}" x2="${x(b.n.generation)}" y2="${y(b.v)}" style="stroke: ${s.couleur}"`
+        + ` stroke-width="2" stroke-linecap="round"${old ? ` stroke-dasharray="5 4" opacity="0.8"` : ""}/>`;
+    }
+  }
+  // The best of each curve (« the best so far », 2026-12-18): a ring around its point.
+  for (const { s, pts, best } of lines) {
+    for (const p of pts) {
+      if (best?.nets.has(p.n)) svg += `<circle cx="${x(p.n.generation)}" cy="${y(p.v)}" r="9" fill="none" stroke-width="1.5" style="stroke: ${s.couleur}"/>`;
+    }
+  }
+  // The points: a champion filled, a network never crowned hollow; a ring of the page's colour.
+  for (const { s, pts } of lines) {
+    for (const p of pts) {
+      const crowned = p.n.numero != null;
+      svg += `<circle cx="${x(p.n.generation)}" cy="${y(p.v)}" r="${crowned ? 4.5 : 4}" stroke-width="2"`
+        + ` style="fill: ${crowned ? s.couleur : "var(--fond)"}; stroke: ${crowned ? "var(--fond)" : s.couleur}"/>`;
+    }
+  }
+  svg += `<rect class="cible" x="${m.l}" y="0" width="${pw}" height="${H}" fill="transparent"/></svg>`;
+  CHART_DATA[chart.id] = { chart, lines, humans, nets: nets.filter((n) => lines.some((l) => l.pts.some((p) => p.n === n))), x };
+  return html + svg + "</div>";
+}
+
+// The tooltip: the network, then every checked curve of the chart at that network, value first.
+function showTip(id, svg, ev) {
+  const d = CHART_DATA[id];
+  if (!d || !d.nets.length) return;
+  const box = svg.getBoundingClientRect(), scale = box.width / svg.viewBox.baseVal.width;
+  const px = (ev.clientX - box.left) / scale;
+  const n = d.nets.reduce((a, b) => (Math.abs(d.x(b.generation) - px) < Math.abs(d.x(a.generation) - px) ? b : a));
+  const aim = svg.querySelector(".viseur");
+  aim.setAttribute("x1", d.x(n.generation)); aim.setAttribute("x2", d.x(n.generation)); aim.style.display = "";
+  const tip = $("bulle");
+  tip.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "tete";
+  head.textContent = `${netName(n)} · ${netRank(n)}`;
+  const sub = document.createElement("div");
+  sub.className = "doux";
+  sub.textContent = playsText(n);
+  tip.append(head, sub);
+  for (const { s, pts, best } of d.lines) {
+    const p = pts.find((q) => q.n === n);
+    const row = document.createElement("div");
+    row.className = "rangee";
+    const key = document.createElement("span"); key.className = "trait"; key.style.borderColor = s.couleur;
+    const val = document.createElement("b"); val.textContent = p ? d.chart.fmt(p.v) : "—";
+    const name = document.createElement("span");
+    name.textContent = s.nom + (p?.e ? ` (95%: ${d.chart.fmt(p.e[0])} to ${d.chart.fmt(p.e[1])})` : "")
+      + (p && s.detail ? ` · ${s.detail(n)}` : "") + (p?.old ? ` (${s.note})` : "");
+    row.append(key, val, name);
+    if (p && best?.nets.has(n)) {
+      const mark = document.createElement("span"); mark.className = "meilleur"; mark.textContent = `best (${bestWords(s)})`;
+      row.append(mark);
+    }
+    tip.append(row);
+  }
+  // The humans' lines: the measure without its « SPRT: » or « Self-play: ».
+  for (const h of d.humans || []) {
+    const row = document.createElement("div");
+    row.className = "rangee";
+    const key = document.createElement("span"); key.className = "trait pointille"; key.style.borderColor = h.s.couleur;
+    const val = document.createElement("b"); val.textContent = d.chart.fmt(h.v);
+    const name = document.createElement("span"); name.textContent = `Humans · ${h.s.nom.replace(/^[^:]+:\s*/, "")}`;
+    row.append(key, val, name);
+    tip.append(row);
+  }
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(ev.clientX + 16, window.innerWidth - w - 8) + "px";
+  tip.style.top = (ev.clientY + 16 + h > window.innerHeight ? ev.clientY - h - 12 : ev.clientY + 16) + "px";
+}
+const hideAims = (but) => document.querySelectorAll("svg[data-chart]").forEach((s) => { if (s !== but) s.querySelector(".viseur").style.display = "none"; });
+$("pages").addEventListener("pointermove", (ev) => {
+  const svg = ev.target.closest?.("svg[data-chart]");
+  hideAims(svg);
+  if (!svg) { $("bulle").style.display = "none"; return; }
+  showTip(svg.dataset.chart, svg, ev);
+});
+$("pages").addEventListener("pointerleave", () => { $("bulle").style.display = "none"; hideAims(null); });
+
+// The figures of the checked curves of the tab: the best of each first, then the networks, newest first.
+function figuresTable(tab, nets, all) {
+  const charts = tab.charts.filter(shownChart);
+  const cols = charts.flatMap((c) => c.stats.filter((s) => checkedOf(c).includes(s.id)).map((s) => ({ s, c, best: bestOf(s, c.fmt, all) })));
+  // Two rows of heads: the chart over its checked curves (a curve's name alone may repeat: « Animals »), then the curves.
+  const groups = charts.map((c) => ({ c, k: cols.filter((x) => x.c === c).length })).filter((g) => g.k);
+  let t = `<tr><th rowspan="2">Network</th><th rowspan="2">Champion</th><th rowspan="2">Self-play</th>`
+    + groups.map(({ c, k }) => { const name = c.paire ? c.commun : c.titre;
+      return `<th class="groupe" colspan="${k}">${name}${c.choix ? `${name ? ": " : ""}${(c.options.find(([x]) => x === c.choisi) || [, ""])[1]}` : ""}${c.apres || ""}`
+        + `${c.paire ? ` · ${c.cote === "auto" ? "self-play" : "SPRT"}` : ""}</th>`; }).join("") + "</tr>"
+    + "<tr>" + cols.map(({ s }) => `<th>${s.nom}</th>`).join("") + "</tr>";
+  t += `<tr class="record"><td colspan="3">Best (all generations)</td>` + cols.map(({ best }) => `<td>${best
+    ? `${best.text} <span class="rang">gen. ${[...best.nets].map((n) => (n.numero === 0 ? "start" : n.generation)).join(", ")}</span>` : "—"}</td>`).join("") + "</tr>";
+  for (const n of nets.slice().reverse()) {
+    t += `<tr><td>${n.numero === 0 ? "start" : "gen. " + n.generation}</td><td>${n.numero === 0 ? "start" : n.numero ? "no. " + n.numero : "—"}</td>`
+      + `<td>${n.jeux.length ? "gen. " + n.jeux.map((p) => p.g).join(", ") : "—"}</td>`;
+    for (const { s, c, best } of cols) {
+      const v = s.val(n), old = v != null && s.ancien?.(n), e = v == null ? null : marginOf(s, n);
+      t += `<td${best?.nets.has(n) ? ` class="record"` : ""}${old ? ` title="${s.note}"` : ""}>${v == null ? "—" : c.fmt(v)}${old ? " *" : ""}`
+        + (e ? ` <span class="rang">(${c.fmt(e[0])} to ${c.fmt(e[1])})</span>` : "") + "</td>";
+    }
+    t += "</tr>";
+  }
+  return t;
+}
+
+// The tab shown, made again only when the figures, the choices or the width change (the figures are
+// read every 5 seconds here, every minute in the copy).
+function render() {
+  const box = document.querySelector(`.graphes[data-tab="${TAB.id}"]`);
+  if (!LOADED) { box.innerHTML = `<div class="doux">Loading…</div>`; return; }
+  if (!RAPPORTS.length && !TAB.bloc?.live) { box.innerHTML = `<div class="doux">No generation yet.</div>`; if (TAB.charts.length) $(`chiffres-${TAB.id}`).innerHTML = ""; return; }
+  const crowned = networks(RAPPORTS).filter((n) => SET.tous || n.numero != null);
+  const lastGen = crowned.at(-1)?.generation ?? 0;
+  const nets = crowned.filter((n) => SET.recul === "toutes" || n.generation > lastGen - Number(SET.recul));
+  const W = Math.max(360, Math.round(box.clientWidth || 1000));
+  TAB.charts.forEach(resolve);
+  const stats = TAB.charts.flatMap((c) => c.stats);
+  // The slider's place is out of the key: moving it draws the maps alone (`moveSlider`), not the whole tab.
+  const key = JSON.stringify([W, { ...SET, curseurs: null }, HUMAINS?.partie ? 1 : 0, zooPlan(), CARTES ? CARTES.gens.size : 0, crowned.map((n) => [n.generation, n.numero, n.jeux.map((p) => p.g), stats.map((s) => s.val(n))])]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  $("bulle").style.display = "none";
+  // The names under the pointer are drawn again: their image goes.
+  hideCardImage();
+  box.innerHTML = nets.length ? TAB.charts.filter(shownChart).map((c) => chartHtml(c, nets, crowned, W)).join("") : `<div class="doux">No network in this period.</div>`;
+  if (TAB.bloc) {
+    document.querySelector(`.bloc[data-tab="${TAB.id}"]`).innerHTML = TAB.bloc.draw(nets);
+    TAB.bloc.fill();
+  }
+  if (TAB.charts.length) $(`chiffres-${TAB.id}`).innerHTML = figuresTable(TAB, nets, crowned);
+}
+let resizeTimer = null;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });
+
+// The page faster (the user, 2026-12-18: « accélérer le site web, ça prend déjà 2-3 secondes charger »): the first
+// time, the four files at once, not one after the other; then the state alone, and the reports again only when
+// they changed (`rapports_maj` of the state: tools/generations.py, `reports_stamp`; read every time with a program
+// that does not give it yet).
+let RAPPORTS_MAJ = null;
+const readJson = async (what) => { const r = await source(what); return r.ok ? r.json() : null; };
+async function readReports() {
+  const light = await readJson("legers").catch(() => null);
+  return light || (await (await source("rapports")).json());
+}
+async function readCards() {
+  try { const c = await readJson("cartes"); return c ? indexCards(c) : null; } catch (e) { return null; }
+}
+async function refresh() {
+  try {
+    if (!LOADED) {
+      const [etat, humains, rapports, cartes] = await Promise.all([
+        source("etat").then((r) => r.json()), readJson("humains").catch(() => null), readReports(), readCards()]);
+      ETAT = etat;
+      HUMAINS = humains || {};
+      if (!PUBLIC) withoutSiteStats(HUMAINS, []);
+      RAPPORTS = rapports;
+      RAPPORTS_MAJ = ETAT.rapports_maj ?? null;
+      if (!PUBLIC) withoutSiteStats({}, RAPPORTS);
+      CARTES = cartes;
+      CARTES_DE = RAPPORTS.at(-1)?.generation ?? null;
+    } else {
+      ETAT = await (await source("etat")).json();
+      if (!ETAT.rapports_maj || ETAT.rapports_maj !== RAPPORTS_MAJ) {
+        RAPPORTS = await readReports();
+        RAPPORTS_MAJ = ETAT.rapports_maj ?? null;
+        if (!PUBLIC) withoutSiteStats({}, RAPPORTS);
+      }
+      const newest = RAPPORTS.at(-1)?.generation ?? null;
+      if (CARTES_DE !== newest) {
+        CARTES = await readCards();
+        CARTES_DE = newest;
+      }
+    }
+    LOADED = true;
+    publishedLine(ETAT, RAPPORTS);
+    render();
+    fillDirect();
+    if (TAB.bloc?.live) TAB.bloc.fill();
+  } catch (e) {
+    $("publie").textContent = PUBLIC ? "Figures don't load: try again later."
+      : "The program no longer answers: start the desktop shortcut again.";
+  }
+}
+drawDirect();
+showTab(TAB);
+refresh();
+// The copy changes every 10 minutes at most: read once a minute.
+setInterval(refresh, PUBLIC ? 60000 : 5000);
+</script>
+</body>
+</html>
