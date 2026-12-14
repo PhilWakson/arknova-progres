@@ -1,0 +1,16 @@
+{
+  "name": "Ark Nova — generations",
+  "short_name": "Ark Nova bot",
+  "description": "An Ark Nova bot learning by self-play, generation after generation.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f1",
+  "theme_color": "#2f6f4f",
+  "icons": [
+    {"src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icone-masquable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
